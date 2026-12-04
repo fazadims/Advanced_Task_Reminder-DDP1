@@ -116,3 +116,111 @@ class GoogleCalendarSyncTests(TestCase):
         self.assertEqual(res["pulled"], 0)
         self.pref.refresh_from_db()
         self.assertEqual(self.pref.gcal_sync_token, "fresh-token-456")
+
+    def test_gcal_connect_without_env_activates_demo_mode(self):
+        from django.test import override_settings
+        from core.services.gcal_sync import is_gcal_demo_mode
+
+        self.pref.gcal_credentials_json = ""
+        self.pref.save(update_fields=["gcal_credentials_json"])
+
+        with override_settings(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET=""):
+            resp = self.client.get(reverse("core:gcal_connect"), follow=True)
+            self.assertEqual(resp.status_code, 200)
+            self.pref.refresh_from_db()
+            self.assertTrue(is_gcal_demo_mode(self.pref))
+            self.assertContains(resp, "Mode Demo")
+
+    def test_gcal_demo_two_way_sync_idempotent_with_auto_brp(self):
+        from decimal import Decimal
+        from django.test import override_settings
+        from brp.services.json_io import apply_builtin_preset
+
+        apply_builtin_preset(self.user, "fasilkom_sem1.json")
+        self.pref.gcal_credentials_json = ""
+        self.pref.save(update_fields=["gcal_credentials_json"])
+
+        with override_settings(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET=""):
+            self.client.get(reverse("core:gcal_connect"))
+            resp1 = self.client.post(reverse("core:gcal_sync"))
+            self.assertEqual(resp1.status_code, 302)
+
+            self.task.refresh_from_db()
+            self.assertTrue(self.task.gcal_event_id.startswith("demo-gcal-task-"))
+
+            gcal_tasks = Task.objects.filter(user=self.user, source="GCAL")
+            self.assertEqual(gcal_tasks.count(), 3)
+
+            # Auto-BRP terpetakan pada event DDP1 Proyek Akhir (15%)
+            ddp_evt = gcal_tasks.get(gcal_event_id="demo-gcal-evt-ddp1-proyek")
+            self.assertIsNotNone(ddp_evt.course)
+            self.assertEqual(ddp_evt.course.code, "CSGE601020")
+            self.assertIsNotNone(ddp_evt.component)
+            self.assertEqual(ddp_evt.weight_percentage, Decimal("15.00"))
+            self.assertGreater(ddp_evt.priority_score, 0)
+
+            self.pref.refresh_from_db()
+            self.assertIsNotNone(self.pref.gcal_last_synced_at)
+
+            # Sync ulang tidak boleh menduplikasi event demo
+            self.client.post(reverse("core:gcal_sync"))
+            self.assertEqual(Task.objects.filter(user=self.user, source="GCAL").count(), 3)
+
+    @patch("core.views.build_google_oauth_flow")
+    def test_oauth_connect_and_callback_preserve_pkce_code_verifier(self, mock_flow_builder):
+        from django.test import override_settings
+
+        mock_connect_flow = MagicMock()
+        mock_connect_flow.authorization_url.return_value = (
+            "https://accounts.google.com/o/oauth2/auth?state=pkce-state",
+            "pkce-state",
+        )
+        mock_connect_flow.code_verifier = "secret-pkce-verifier-xyz"
+
+        mock_cb_flow = MagicMock()
+        mock_cb_flow.credentials.to_json.return_value = '{"token": "real-oauth-token"}'
+        mock_flow_builder.side_effect = [mock_connect_flow, mock_cb_flow]
+
+        with override_settings(GOOGLE_CLIENT_ID="real-id", GOOGLE_CLIENT_SECRET="real-secret"):
+            resp_connect = self.client.get(reverse("core:gcal_connect"))
+            self.assertEqual(resp_connect.status_code, 302)
+            self.assertIn("accounts.google.com", resp_connect["Location"])
+            self.assertEqual(self.client.session["gcal_oauth_code_verifier"], "secret-pkce-verifier-xyz")
+
+            resp_cb = self.client.get(
+                reverse("core:gcal_callback"),
+                {"state": "pkce-state", "code": "google-code-123"},
+            )
+            self.assertEqual(resp_cb.status_code, 302)
+            _, cb_kwargs = mock_flow_builder.call_args_list[1]
+            self.assertEqual(cb_kwargs["code_verifier"], "secret-pkce-verifier-xyz")
+            self.assertEqual(cb_kwargs["state"], "pkce-state")
+            self.pref.refresh_from_db()
+            self.assertEqual(self.pref.gcal_credentials_json, '{"token": "real-oauth-token"}')
+
+    def test_scele_sync_maps_category_and_records_timestamp(self):
+        from brp.services.json_io import apply_builtin_preset
+        from core.services.scele_sync import sync_ics_content_for_user
+
+        apply_builtin_preset(self.user, "fasilkom_sem1.json")
+        sample_ics = (
+            "BEGIN:VCALENDAR\r\n"
+            "VERSION:2.0\r\n"
+            "BEGIN:VEVENT\r\n"
+            "UID:scele-quiz-matdis-1\r\n"
+            "SUMMARY:Post-class Quiz 3\r\n"
+            "CATEGORIES:CSGE601010\r\n"
+            "DTEND:20261215T165500Z\r\n"
+            "END:VEVENT\r\n"
+            "END:VCALENDAR\r\n"
+        )
+        res = sync_ics_content_for_user(self.user, sample_ics, source_url="https://scele.cs.ui.ac.id/cal.ics")
+        self.assertEqual(res["created"], 1)
+        synced = Task.objects.get(user=self.user, external_uid="scele-quiz-matdis-1")
+        self.assertEqual(synced.category, "QUIZ")
+        self.assertIsNotNone(synced.component)
+        self.assertIn("Post-class", synced.component.name)
+        self.assertEqual(float(synced.weight_percentage), 4.0)
+        self.pref.refresh_from_db()
+        self.assertIsNotNone(self.pref.ics_last_synced_at)
+        self.assertEqual(self.pref.ics_feed_url, "https://scele.cs.ui.ac.id/cal.ics")

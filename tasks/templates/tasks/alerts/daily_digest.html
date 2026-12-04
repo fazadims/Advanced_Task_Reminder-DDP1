@@ -1,0 +1,389 @@
+{% extends "base.html" %}
+{% load task_ux %}
+{% block title %}Ringkasan Harian — ATR{% endblock %}
+
+{% block content %}
+{% with active_slot=slot|default:"MORNING" %}
+<div class="space-y-6">
+  {% include "tasks/alerts/partials/alert_hub_tabs.html" %}
+  <!-- ARCHITECTURAL BRIEFING HERO (Tier 1 Anchor) -->
+  <section aria-labelledby="digest-heading" class="bg-vellum border-4 border-carbon hard-offset overflow-hidden">
+    <div aria-hidden="true" class="flex h-1.5 w-full border-b-2 border-carbon">
+      <span class="w-1/3 {% if active_slot == 'EVENING' %}bg-blueprint{% else %}bg-vermilion{% endif %}"></span>
+      <span class="w-2/3 bg-carbon"></span>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-12">
+      <div class="lg:col-span-7 p-6 sm:p-7 border-b-4 lg:border-b-0 lg:border-r-4 border-carbon blueprint-grid flex flex-col justify-between gap-5">
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center gap-2 font-mono text-xs uppercase font-bold">
+            <span class="text-blueprint tracking-widest">RINGKASAN HARIAN</span>
+            <span class="px-2 py-0.5 {% if active_slot == 'EVENING' %}bg-blueprint text-white{% else %}bg-carbon text-cadmium{% endif %}">
+              {% if active_slot == 'EVENING' %}Evaluasi Sore{% else %}Ringkasan Pagi{% endif %}
+            </span>
+            {% if digest.quiet_hours_label %}
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-cotton border border-carbon text-carbon text-[11px]">
+                <svg class="w-3 h-3 text-carbon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+                <span>Jam Hening {{ digest.quiet_hours_label }}</span>
+              </span>
+            {% endif %}
+          </div>
+
+          <h1 id="digest-heading" class="font-display font-extrabold uppercase text-3xl sm:text-5xl text-carbon tracking-tight leading-none">
+            {% if active_slot == 'EVENING' %}Evaluasi Sore{% else %}Ringkasan Pagi{% endif %}
+          </h1>
+
+          <p class="font-sans text-sm text-graphite max-w-xl leading-relaxed">
+            Ringkasan agenda untuk <span class="font-mono font-bold text-carbon uppercase">{{ digest.digest_date|date:"d M Y"|default:"Hari Ini" }}</span> — fokus pada maksimal 5 prioritas utama tanpa kebanjiran notifikasi.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-4 border-t-2 border-carbon">
+          <nav aria-label="Pilih waktu ringkasan" class="inline-flex border-2 border-carbon font-mono text-xs uppercase font-bold">
+            <a href="{% url 'alerts:daily_digest' %}?slot=MORNING"
+               {% if active_slot != 'EVENING' %}aria-current="page"{% endif %}
+               class="min-h-[38px] inline-flex items-center px-3.5 py-2 transition-colors {% if active_slot != 'EVENING' %}bg-carbon text-cadmium{% else %}bg-cotton text-carbon hover:bg-cadmium{% endif %}">
+              Ringkasan Pagi
+            </a>
+            <a href="{% url 'alerts:daily_digest' %}?slot=EVENING"
+               {% if active_slot == 'EVENING' %}aria-current="page"{% endif %}
+               class="min-h-[38px] inline-flex items-center px-3.5 py-2 border-l-2 border-carbon transition-colors {% if active_slot == 'EVENING' %}bg-carbon text-cadmium{% else %}bg-cotton text-carbon hover:bg-cadmium{% endif %}">
+              Evaluasi Sore
+            </a>
+          </nav>
+
+          <a href="{% url 'tasks:task_list' %}"
+             class="min-h-[38px] inline-flex items-center px-3.5 py-2 bg-cotton border-2 border-carbon hover:bg-cadmium font-mono text-xs uppercase font-bold text-carbon transition-colors">
+            Semua Tugas →
+          </a>
+        </div>
+      </div>
+
+      <!-- RIGHT: 3-BLOCK BRIEFING TELEMETRY (Space Mono tabular figures) -->
+      <div class="lg:col-span-5 p-6 bg-cotton flex flex-col justify-between gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3">
+          <div class="border-2 border-carbon px-4 py-3 flex items-center justify-between {% if digest.overdue_tasks %}bg-vermilion text-white{% else %}bg-vellum text-carbon{% endif %}">
+            <div>
+              <p class="font-mono text-xs uppercase font-bold">Terlambat</p>
+              <p class="text-[11px] {% if digest.overdue_tasks %}text-white/90{% else %}text-graphite{% endif %} mt-0.5">Perlu segera ditangani</p>
+            </div>
+            <span class="font-mono font-bold text-3xl tabular-nums leading-none">
+              {{ digest.overdue_tasks|length }}
+            </span>
+          </div>
+
+          <div class="border-2 border-carbon px-4 py-3 flex items-center justify-between {% if digest.today_checkpoints %}bg-cadmium text-carbon{% else %}bg-vellum text-carbon{% endif %}">
+            <div>
+              <p class="font-mono text-xs uppercase font-bold">Checkpoint Hari Ini</p>
+              <p class="text-[11px] {% if digest.today_checkpoints %}text-carbon/80{% else %}text-graphite{% endif %} mt-0.5">Target langkah hari ini</p>
+            </div>
+            <span class="font-mono font-bold text-3xl tabular-nums leading-none">
+              {{ digest.today_checkpoints|length }}
+            </span>
+          </div>
+
+          <div class="border-2 border-carbon px-4 py-3 flex items-center justify-between {% if digest.upcoming_48h_tasks %}bg-blueprint text-white{% else %}bg-vellum text-carbon{% endif %}">
+            <div>
+              <p class="font-mono text-xs uppercase font-bold">48 Jam Ke Depan</p>
+              <p class="text-[11px] {% if digest.upcoming_48h_tasks %}text-white/90{% else %}text-graphite{% endif %} mt-0.5">Tenggat mendekat</p>
+            </div>
+            <span class="font-mono font-bold text-3xl tabular-nums leading-none">
+              {{ digest.upcoming_48h_tasks|length }}
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t-2 border-carbon font-mono text-[11px] uppercase font-bold text-graphite">
+          <span>FILTER ANTI-SPAM</span>
+          <span class="text-carbon">MAKS. 5 ITEM UTAMA</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOP PRIORITIES LIST (Tier 2 shadowless) -->
+  <section class="bg-vellum border-2 border-carbon">
+    <div class="px-5 py-3 bg-carbon text-cotton border-b-2 border-carbon flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="font-display font-bold uppercase tracking-wider text-sm">Prioritas Utama (Maks. 5 Item)</h2>
+      </div>
+      <span class="px-2.5 py-0.5 bg-cadmium text-carbon font-mono text-xs uppercase font-bold atr-tabular">
+        {{ digest.items|length }} ditampilkan
+      </span>
+    </div>
+
+    <div class="px-5 py-2.5 bg-cotton border-b border-carbon/25 font-mono text-[11px] uppercase text-graphite">
+      Diurutkan otomatis berdasarkan keterlambatan, kedekatan tenggat, dan skor prioritas.
+    </div>
+
+    {% if digest.items %}
+      <ol class="divide-y-2 divide-carbon">
+        {% for item in digest.items %}
+          <li class="p-4 sm:p-5 bg-vellum hover:bg-cotton border-l-8 flex flex-wrap items-center justify-between gap-4 text-xs transition-colors {% if item.is_overdue %}border-l-vermilion{% elif item.kind == 'today_checkpoint' %}border-l-cadmium{% else %}border-l-blueprint{% endif %}">
+            <div class="flex items-start gap-4 min-w-0 flex-1">
+              <span class="font-mono font-bold text-2xl text-carbon leading-none atr-tabular min-w-[3rem] shrink-0 pt-0.5">
+                0{{ forloop.counter }}
+              </span>
+
+              <div class="flex flex-col gap-1.5 min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase font-bold">
+                  <span class="px-2 py-0.5 shrink-0 {% if item.is_overdue %}bg-vermilion text-white{% elif item.kind == 'today_checkpoint' %}bg-cadmium text-carbon border border-carbon{% else %}bg-blueprint text-white{% endif %}">
+                    {% if item.kind == 'overdue_task' %}TERLAMBAT{% elif item.kind == 'today_checkpoint' and item.is_overdue %}CP TERLAMBAT{% elif item.kind == 'today_checkpoint' %}CHECKPOINT{% else %}48 JAM{% endif %}
+                  </span>
+
+                  {% with pm=item.priority_level|priority_meta %}
+                    <span class="px-2 py-0.5 border border-carbon shrink-0 {{ pm.badge_class }}">
+                      {{ pm.label }}
+                    </span>
+                  {% endwith %}
+
+                  {% if item.course_code %}
+                    <span class="px-2 py-0.5 bg-carbon text-cotton shrink-0">
+                      {{ item.course_code }}
+                    </span>
+                  {% endif %}
+                </div>
+
+                <div class="flex flex-wrap items-baseline gap-2">
+                  <a href="{% url 'tasks:task_detail' item.task_id %}" class="inline-block py-0.5 text-base font-bold text-carbon hover:text-vermilion transition-colors">
+                    {{ item.title }}
+                  </a>
+                  {% if item.kind == 'today_checkpoint' and item.task_title and item.task_title not in item.title %}
+                    <span class="font-mono text-xs text-graphite">({{ item.task_title }})</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0 font-mono text-xs uppercase font-bold">
+              {% with dl=item.deadline|relative_deadline %}
+                <span class="px-2 py-1 border border-carbon {{ dl.badge_class }}">
+                  {{ dl.text }}
+                </span>
+              {% endwith %}
+              <span class="text-graphite atr-tabular hidden sm:inline">{{ item.deadline|date:"d M, H:i" }}</span>
+
+              <a href="{% url 'tasks:focus_mode' item.task_id %}{% if item.checkpoint_id %}?checkpoint={{ item.checkpoint_id }}{% endif %}"
+                 class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 border-2 border-carbon transition-colors {% if forloop.first %}bg-vermilion hover:bg-carbon text-white hard-offset-sm{% else %}bg-cotton hover:bg-vermilion hover:text-white text-carbon{% endif %}">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"></polygon>
+                </svg>
+                <span>Fokus</span>
+              </a>
+              <a href="{% url 'tasks:task_detail' item.task_id %}"
+                 class="min-h-[36px] inline-flex items-center px-3 py-1.5 bg-vellum border-2 border-carbon hover:bg-cadmium text-carbon transition-colors">
+                Buka
+              </a>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+
+      {% if digest.overflow_count %}
+        <div class="px-5 py-3 bg-cotton border-t border-carbon/25 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
+          <span class="text-graphite">
+            <strong class="uppercase text-carbon">+{{ digest.overflow_count }} item lainnya</strong> diringkas oleh batas anti-spam agar ringkasan tetap fokus.
+          </span>
+          <a href="{% url 'tasks:task_list' %}" class="min-h-[36px] inline-flex items-center uppercase font-bold text-blueprint hover:text-vermilion underline underline-offset-4 shrink-0">
+            Lihat Semua di Daftar Tugas →
+          </a>
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="p-6">
+        <div class="border border-dashed border-carbon/45 bg-cotton blueprint-grid px-6 py-8 text-center">
+          <div class="w-11 h-11 bg-blueprint border-2 border-carbon text-white mx-auto flex items-center justify-center mb-3" aria-hidden="true">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+          </div>
+          <p class="font-display font-bold uppercase text-base text-carbon">Jadwalmu bersih dan terkendali!</p>
+          <p class="text-xs text-graphite mt-1.5 max-w-md mx-auto">
+            Tidak ada tugas terlambat, checkpoint hari ini, maupun tenggat dalam 48 jam ke depan. Nikmati waktu tenangmu atau cicil tugas minggu depan.
+          </p>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- COLLAPSIBLE 3-COLUMN CATEGORY BREAKDOWN (Tier 2 shadowless) -->
+  <details class="bg-vellum border-2 border-carbon">
+    <summary class="list-none cursor-pointer select-none px-5 py-3.5 bg-cotton hover:bg-cadmium flex flex-wrap items-center justify-between gap-3 transition-colors">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="font-display font-bold uppercase tracking-wider text-sm text-carbon">Rincian per Kategori</span>
+        <span class="font-mono text-[11px] uppercase font-bold text-graphite tabular-nums">
+          {{ digest.overdue_tasks|length }} Terlambat · {{ digest.today_checkpoints|length }} Checkpoint · {{ digest.upcoming_48h_tasks|length }} 48 Jam
+        </span>
+      </div>
+      <span class="font-mono text-xs uppercase font-bold text-blueprint inline-flex items-center gap-1.5">
+        <span>LIHAT RINCIAN</span>
+        <span class="atr-chevron" aria-hidden="true">▾</span>
+      </span>
+    </summary>
+
+    <div class="p-5 border-t-2 border-carbon grid grid-cols-1 md:grid-cols-3 gap-5">
+      <!-- OVERDUE -->
+      <section class="bg-vellum border border-carbon/35 flex flex-col">
+        <div class="px-4 py-2.5 bg-vermilion text-white border-b-2 border-carbon flex items-center justify-between">
+          <h3 class="font-display font-bold uppercase text-xs tracking-wider">Terlambat</h3>
+          <span class="px-2 py-0.5 bg-carbon text-cadmium font-mono text-xs font-bold atr-tabular">
+            {{ digest.overdue_tasks|length }}
+          </span>
+        </div>
+        <div class="p-4 flex-1">
+          {% if digest.overdue_tasks %}
+            <ul class="space-y-3">
+              {% for task in digest.overdue_tasks %}
+                <li class="p-3 bg-cotton border border-carbon/30 hover:bg-vellum text-xs space-y-1.5 transition-colors">
+                  <div class="flex items-start justify-between gap-2">
+                    <a href="{% url 'tasks:task_detail' task.pk %}" class="font-bold text-carbon hover:text-vermilion leading-snug">
+                      {{ task.title }}
+                    </a>
+                    {% if task.course %}
+                      <span class="px-1.5 py-0.5 bg-carbon text-cotton font-mono text-[11px] font-bold uppercase shrink-0">
+                        {{ task.course.code }}
+                      </span>
+                    {% endif %}
+                  </div>
+                  {% with dl=task.deadline|relative_deadline %}
+                    <p class="font-mono text-[11px] text-vermilion font-bold uppercase">{{ dl.text }} · <span class="text-graphite font-normal atr-tabular">{{ task.deadline|date:"d M, H:i" }}</span></p>
+                  {% endwith %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="border border-dashed border-carbon/45 bg-cotton px-4 py-6 text-center h-full flex flex-col items-center justify-center">
+              <svg class="w-6 h-6 text-blueprint mx-auto mb-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              </svg>
+              <p class="font-mono text-xs uppercase font-bold text-carbon">Nol tugas terlambat</p>
+              <p class="text-[11px] text-graphite mt-0.5">Mantap, pertahankan ritmemu!</p>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- TODAY CHECKPOINTS -->
+      <section class="bg-vellum border border-carbon/35 flex flex-col">
+        <div class="px-4 py-2.5 bg-cadmium text-carbon border-b-2 border-carbon flex items-center justify-between">
+          <h3 class="font-display font-bold uppercase text-xs tracking-wider">Checkpoint Hari Ini</h3>
+          <span class="px-2 py-0.5 bg-carbon text-cotton font-mono text-xs font-bold atr-tabular">
+            {{ digest.today_checkpoints|length }}
+          </span>
+        </div>
+        <div class="p-4 flex-1">
+          {% if digest.today_checkpoints %}
+            <ul class="space-y-3">
+              {% for cp in digest.today_checkpoints %}
+                <li class="p-3 bg-cotton border border-carbon/30 hover:bg-vellum text-xs space-y-1 transition-colors">
+                  <a href="{% url 'tasks:task_detail' cp.task.pk %}" class="font-bold text-carbon hover:text-blueprint block leading-snug">
+                    {{ cp.title }}
+                  </a>
+                  {% if cp.task.title not in cp.title %}
+                    <p class="text-graphite truncate">{{ cp.task.title }}</p>
+                  {% endif %}
+                  <p class="font-mono text-[11px] uppercase text-carbon font-bold pt-0.5 atr-tabular">
+                    Target {{ cp.target_deadline|date:"H:i" }} · {{ cp.estimated_minutes|human_duration }}
+                  </p>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="border border-dashed border-carbon/45 bg-cotton px-4 py-6 text-center h-full flex flex-col items-center justify-center">
+              <p class="font-mono text-xs uppercase font-bold text-carbon">Tidak ada checkpoint hari ini</p>
+              <p class="text-[11px] text-graphite mt-0.5">Semua target harian sudah beres.</p>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- UPCOMING 48H -->
+      <section class="bg-vellum border border-carbon/35 flex flex-col">
+        <div class="px-4 py-2.5 bg-blueprint text-white border-b-2 border-carbon flex items-center justify-between">
+          <h3 class="font-display font-bold uppercase text-xs tracking-wider">48 Jam Ke Depan</h3>
+          <span class="px-2 py-0.5 bg-cadmium text-carbon font-mono text-xs font-bold atr-tabular">
+            {{ digest.upcoming_48h_tasks|length }}
+          </span>
+        </div>
+        <div class="p-4 flex-1">
+          {% if digest.upcoming_48h_tasks %}
+            <ul class="space-y-3">
+              {% for task in digest.upcoming_48h_tasks %}
+                <li class="p-3 bg-cotton border border-carbon/30 hover:bg-vellum text-xs space-y-1.5 transition-colors">
+                  <div class="flex items-start justify-between gap-2">
+                    <a href="{% url 'tasks:task_detail' task.pk %}" class="font-bold text-carbon hover:text-blueprint leading-snug">
+                      {{ task.title }}
+                    </a>
+                    {% if task.course %}
+                      <span class="px-1.5 py-0.5 bg-carbon text-cotton font-mono text-[11px] font-bold uppercase shrink-0">
+                        {{ task.course.code }}
+                      </span>
+                    {% endif %}
+                  </div>
+                  {% with dl=task.deadline|relative_deadline %}
+                    <p class="font-mono text-[11px] text-blueprint font-bold uppercase">{{ dl.text }} · <span class="text-graphite font-normal atr-tabular">{{ task.deadline|date:"d M, H:i" }}</span></p>
+                  {% endwith %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="border border-dashed border-carbon/45 bg-cotton px-4 py-6 text-center h-full flex flex-col items-center justify-center">
+              <p class="font-mono text-xs uppercase font-bold text-carbon">Tenang untuk 48 jam ke depan</p>
+              <p class="text-[11px] text-graphite mt-0.5">Belum ada tenggat dalam waktu dekat.</p>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </details>
+
+  <!-- COLLAPSIBLE DIGEST LOG HISTORY (Tier 2 shadowless) -->
+  <details class="bg-vellum border-2 border-carbon">
+    <summary class="list-none cursor-pointer select-none px-5 py-3.5 bg-carbon text-cotton hover:bg-blueprint flex items-center justify-between gap-2 transition-colors">
+      <div class="flex items-center gap-2.5">
+        <span class="font-display font-bold uppercase tracking-wider text-sm">Riwayat Ringkasan Terakhir</span>
+        <span class="px-2 py-0.5 bg-cadmium text-carbon font-mono text-[11px] uppercase font-bold atr-tabular">{{ logs|length }}</span>
+      </div>
+      <span class="font-mono text-[11px] uppercase text-cadmium font-bold inline-flex items-center gap-1.5">
+        <span>10 KIRIMAN TERBARU</span>
+        <span class="atr-chevron" aria-hidden="true">▾</span>
+      </span>
+    </summary>
+
+    <div class="p-5 sm:p-6 border-t-2 border-carbon">
+      {% if logs %}
+        <div class="space-y-4">
+          {% for log in logs %}
+            <article class="border border-carbon/30 bg-cotton p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs uppercase">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-carbon atr-tabular">{{ log.digest_date|date:"d M Y" }}</span>
+                  <span class="px-2 py-0.5 font-bold {% if log.slot == 'EVENING' %}bg-blueprint text-white{% else %}bg-cadmium text-carbon border border-carbon{% endif %}">
+                    {% if log.slot == 'EVENING' %}Evaluasi Sore{% else %}Ringkasan Pagi{% endif %}
+                  </span>
+                </div>
+                <span class="text-graphite atr-tabular font-bold">
+                  {{ log.item_count }} item · Dikirim {{ log.sent_at|date:"d M, H:i" }}
+                </span>
+              </div>
+              <div class="bg-vellum border border-carbon/30 px-4 py-3 text-xs text-carbon leading-relaxed">
+                {{ log.payload_summary|linebreaksbr }}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="border border-dashed border-carbon/45 bg-cotton px-5 py-7 text-center">
+          <p class="font-mono text-xs uppercase font-bold text-carbon">Belum ada riwayat ringkasan harian</p>
+          <p class="text-xs text-graphite mt-1">Ringkasan yang dikirim otomatis setiap pagi atau sore akan tercatat rapi di sini.</p>
+        </div>
+      {% endif %}
+    </div>
+  </details>
+</div>
+{% endwith %}
+{% endblock %}

@@ -1,0 +1,24 @@
+<div id="checkpoint-list" class="space-y-3">
+  {% for cp in checkpoints %}
+    {% include "tasks/partials/checkpoint_row.html" with cp=cp include_oob_progress=False include_oob_reminders=False include_oob_priority=False %}
+  {% empty %}
+    <div class="py-8 px-5 text-center border-2 border-dashed border-carbon bg-cotton">
+      <svg class="w-8 h-8 mx-auto text-graphite mb-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      </svg>
+      <p class="font-display font-bold uppercase text-sm text-carbon">Belum ada checkpoint.</p>
+      <p class="text-xs text-graphite mt-1.5 max-w-md mx-auto leading-relaxed">
+        Tambahkan langkah pertamamu di formulir bawah, klik <strong class="text-carbon">Buat Checkpoint Otomatis</strong>, atau minta <strong class="text-carbon">Saran Sub-tugas (AI)</strong>.
+      </p>
+    </div>
+  {% endfor %}
+</div>
+{% if include_oob_progress and task %}
+  {% include "tasks/partials/progress_bar.html" with task=task oob=True %}
+{% endif %}
+{% if include_oob_reminders and task %}
+  {% include "tasks/partials/upcoming_reminders.html" with task=task reminders=reminders oob=True %}
+{% endif %}
+{% if include_oob_priority and task %}
+  {% include "tasks/partials/priority_card.html" with task=task oob=True %}
+{% endif %}

@@ -1,0 +1,321 @@
+/* ==========================================================================
+   ATR — Advanced Task Reminder Design System
+   Constructivist Architectural Broadsheet & Red Wedge Editorial System
+   ========================================================================== */
+
+:root {
+  --atr-cotton: #F5F1E8;
+  --atr-vellum: #FCFBF7;
+  --atr-carbon: #121316;
+  --atr-graphite: #474A52;
+  --atr-vermilion: #C42B14;
+  --atr-blueprint: #0F4C81;
+  --atr-cadmium: #F2B705;
+  --atr-emerald: #15803D;
+
+  --atr-bg: var(--atr-cotton);
+  --atr-surface: var(--atr-vellum);
+  --atr-surface-muted: #EAE3D5;
+  --atr-border: var(--atr-carbon);
+  --atr-border-strong: var(--atr-carbon);
+  --atr-text: var(--atr-carbon);
+  --atr-text-muted: var(--atr-graphite);
+  --atr-primary: var(--atr-vermilion);
+  --atr-primary-hover: #9E1F0C;
+  --atr-primary-soft: #FDECE8;
+
+  --atr-font-display: 'Syne', 'Inter', system-ui, sans-serif;
+  --atr-font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --atr-font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Base paper canvas & typography */
+html {
+  font-family: var(--atr-font-sans);
+  color: var(--atr-carbon);
+  background-color: var(--atr-cotton);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--atr-font-sans);
+  background-color: var(--atr-cotton);
+  color: var(--atr-carbon);
+}
+
+/* Display & Monospace tokens */
+.font-display {
+  font-family: var(--atr-font-display);
+}
+
+code,
+pre,
+kbd,
+.font-mono {
+  font-family: var(--atr-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.atr-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Constructivist signature geometry & editorial textures */
+.hard-offset {
+  box-shadow: 5px 5px 0px var(--atr-carbon);
+}
+
+.hard-offset-sm {
+  box-shadow: 3px 3px 0px var(--atr-carbon);
+}
+
+.poster-shadow {
+  box-shadow: 6px 6px 0px var(--atr-carbon);
+}
+
+.blueprint-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 76, 129, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 76, 129, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.hatch-band {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #121316 0px,
+    #121316 2px,
+    transparent 2px,
+    transparent 8px
+  );
+}
+
+.constructivist-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #121316 0px,
+    #121316 4px,
+    transparent 4px,
+    transparent 12px
+  );
+}
+
+/* Reusable Constructivist 3-tier component primitives */
+/* Tier 1: Hero Anchor (1 per screen) */
+.atr-card {
+  background-color: var(--atr-vellum);
+  border: 4px solid var(--atr-carbon);
+  box-shadow: 5px 5px 0px var(--atr-carbon);
+}
+
+/* Tier 2: Primary Workspace Section (shadowless architectural frame) */
+.atr-panel {
+  background-color: var(--atr-vellum);
+  border: 2px solid var(--atr-carbon);
+}
+
+/* Tier 3: Nested Sub-module (subtle hairline & cotton surface shift) */
+.atr-subcard {
+  background-color: var(--atr-cotton);
+  border: 1px solid rgba(18, 19, 22, 0.25);
+}
+
+.atr-card-sm {
+  background-color: var(--atr-vellum);
+  border: 2px solid var(--atr-carbon);
+  box-shadow: 3px 3px 0px var(--atr-carbon);
+}
+
+.atr-section-head {
+  background-color: var(--atr-carbon);
+  color: var(--atr-cotton);
+  border-bottom: 2px solid var(--atr-carbon);
+}
+
+/* Crisp accessible focus-visible rings */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--atr-vermilion);
+  outline-offset: 2px;
+}
+
+/* Snappy editorial transitions */
+a,
+button,
+input,
+select,
+textarea {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Hide scrollbars cleanly for horizontal nav strips on small screens */
+.atr-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.atr-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ==========================================================================
+   Global HTMX Top Progress Bar
+   ========================================================================== */
+#htmx-top-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  height: 4px;
+  width: 0%;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--atr-vermilion) 0%, var(--atr-cadmium) 70%, var(--atr-blueprint) 100%);
+  transition: width 320ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+}
+
+#htmx-top-bar.is-loading {
+  width: 78%;
+  opacity: 1;
+}
+
+#htmx-top-bar.is-finishing {
+  width: 100%;
+  opacity: 0;
+  transition: width 160ms ease-out, opacity 240ms ease 100ms;
+}
+
+/* ==========================================================================
+   HTMX Swap & Indicator Micro-Animations
+   ========================================================================== */
+@keyframes atrSwapEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.atr-swap-enter,
+.htmx-added {
+  animation: atrSwapEnter 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.htmx-indicator {
+  display: none;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  display: inline-flex;
+  opacity: 1;
+}
+
+/* ==========================================================================
+   Ephemeral UX Toast & Flash Banner Animations
+   ========================================================================== */
+@keyframes atrToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.atr-toast-enter {
+  animation: atrToastIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.atr-toast-exit {
+  opacity: 0 !important;
+  transform: translateY(-6px) !important;
+  transition: opacity 180ms ease, transform 180ms ease !important;
+}
+
+.atr-flash-exit {
+  opacity: 0 !important;
+  transform: translateY(-4px) !important;
+  max-height: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden;
+  transition: opacity 220ms ease, transform 220ms ease, max-height 240ms ease, padding 240ms ease, margin 240ms ease;
+}
+
+/* ==========================================================================
+   Focus Mode SVG Progress Ring
+   ========================================================================== */
+#timer-ring-progress,
+.atr-ring-progress {
+  transition: stroke-dashoffset 0.35s ease, stroke 0.35s ease;
+}
+
+/* ==========================================================================
+   Styled <kbd> Shortcut Chips (Constructivist stamp)
+   ========================================================================== */
+.atr-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.45rem;
+  padding: 0 0.4rem;
+  font-family: var(--atr-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--atr-carbon);
+  background-color: var(--atr-cotton);
+  border: 2px solid var(--atr-carbon);
+  box-shadow: 2px 2px 0px var(--atr-carbon);
+  user-select: none;
+}
+
+/* ==========================================================================
+   Constructivist Coaching Box & Disclosure Helpers
+   ========================================================================== */
+.atr-coaching-box.bg-emerald-50 {
+  background-color: var(--atr-cotton) !important;
+}
+.atr-coaching-box.bg-rose-50 {
+  background-color: var(--atr-primary-soft) !important;
+}
+.atr-coaching-box.bg-slate-50 {
+  background-color: var(--atr-vellum) !important;
+}
+.atr-overdue-active.ring-rose-500 {
+  --tw-ring-color: var(--atr-vermilion) !important;
+}
+
+details > summary .atr-chevron {
+  display: inline-block;
+  transition: transform 140ms ease;
+}
+details[open] > summary .atr-chevron {
+  transform: rotate(180deg);
+}
+
+/* ==========================================================================
+   Reduced Motion Preference
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

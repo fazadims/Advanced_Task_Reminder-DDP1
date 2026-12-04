@@ -1,0 +1,30 @@
+{% with active_url=request.resolver_match.url_name %}
+<nav aria-label="Navigasi pengingat" class="bg-vellum border-2 border-carbon p-2 flex flex-wrap items-center justify-between gap-2 font-mono text-xs uppercase font-bold">
+  <div class="flex flex-wrap items-center gap-1.5">
+    <a href="{% url 'alerts:inbox' %}"
+       class="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-2 border-2 transition-colors {% if active_url == 'inbox' %}bg-carbon text-cadmium border-carbon{% else %}bg-cotton text-carbon border-carbon/30 hover:border-carbon hover:bg-cadmium{% endif %}"
+       {% if active_url == 'inbox' %}aria-current="page"{% endif %}>
+      <span>Antrean Pengingat</span>
+    </a>
+    <a href="{% url 'alerts:daily_digest' %}"
+       class="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-2 border-2 transition-colors {% if active_url == 'daily_digest' %}bg-carbon text-cadmium border-carbon{% else %}bg-cotton text-carbon border-carbon/30 hover:border-carbon hover:bg-cadmium{% endif %}"
+       {% if active_url == 'daily_digest' %}aria-current="page"{% endif %}>
+      <span>Ringkasan Harian</span>
+    </a>
+    <a href="{% url 'alerts:telegram_connect' %}"
+       class="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-2 border-2 transition-colors {% if active_url == 'telegram_connect' %}bg-carbon text-cadmium border-carbon{% else %}bg-cotton text-carbon border-carbon/30 hover:border-carbon hover:bg-cadmium{% endif %}"
+       {% if active_url == 'telegram_connect' %}aria-current="page"{% endif %}>
+      <span>Telegram</span>
+    </a>
+  </div>
+
+  <button id="enable-desktop-alerts"
+          type="button"
+          title="Aktifkan notifikasi browser"
+          aria-label="Notifikasi browser"
+          class="uppercase inline-flex items-center gap-2 min-h-[38px] px-3.5 py-2 bg-cotton text-carbon border-2 border-carbon hover:bg-cadmium transition-colors whitespace-nowrap">
+    <span id="desktop-alert-dot" class="w-2.5 h-2.5 rounded-full bg-graphite border border-carbon inline-block shrink-0" aria-hidden="true"></span>
+    <span data-label>Notifikasi Browser</span>
+  </button>
+</nav>
+{% endwith %}

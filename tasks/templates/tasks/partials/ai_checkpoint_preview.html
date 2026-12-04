@@ -1,0 +1,169 @@
+{% load task_ux %}
+{% phase_choices as checkpoint_phases %}
+<div id="ai-preview-panel" class="border-2 border-carbon bg-cotton">
+  <div class="px-4 py-2.5 bg-blueprint text-white flex flex-wrap items-center justify-between gap-2 border-b-2 border-carbon">
+    <div class="flex flex-wrap items-center gap-2">
+      <h3 class="font-display font-bold uppercase text-xs tracking-wider">Saran Sub-tugas</h3>
+      {% if source == "ai" %}
+        <span class="px-2 py-0.5 bg-cadmium text-carbon border border-carbon font-mono text-[11px] uppercase font-bold">Saran AI</span>
+      {% else %}
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-vellum text-carbon border border-carbon font-mono text-[11px] uppercase font-bold">
+          <span>Template Cerdas</span>
+          <span class="text-graphite">· Luring</span>
+        </span>
+      {% endif %}
+    </div>
+    <button type="button"
+            onclick="document.getElementById('ai-checkpoint-preview-box').innerHTML = ''"
+            class="uppercase min-h-[36px] inline-flex items-center px-3 py-1 border border-white/60 font-mono text-[11px] font-bold text-white hover:bg-carbon hover:text-cadmium transition-colors">
+      Tutup
+    </button>
+  </div>
+
+  <form id="ai-checkpoint-apply-form"
+        hx-post="{% url 'tasks:apply_ai_checkpoints' task.pk %}"
+        hx-target="#checkpoint-list"
+        hx-swap="outerHTML"
+        hx-disabled-elt="find button[type='submit']"
+        hx-on::after-request="if(event.detail.successful) document.getElementById('ai-checkpoint-preview-box').innerHTML = ''"
+        class="p-4 space-y-2.5">
+    {% csrf_token %}
+    <input type="hidden" name="source" value="{{ source|default:'template' }}">
+
+    {% if suggestions %}
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs pb-1">
+        <button type="button"
+                id="ai-toggle-all-btn"
+                class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 border-2 border-carbon bg-vellum text-carbon hover:bg-cadmium font-mono text-[11px] font-bold transition-colors">
+          Batal Pilih Semua
+        </button>
+        <span id="ai-selection-summary" class="font-mono text-xs font-bold text-blueprint tabular-nums uppercase">
+          {{ suggestions|length }}/{{ suggestions|length }} dipilih
+        </span>
+      </div>
+    {% endif %}
+
+    {% for item in suggestions %}
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-vellum p-2.5 border border-carbon/30" data-ai-row>
+        <input type="checkbox"
+               name="selected"
+               value="{{ forloop.counter0 }}"
+               checked
+               data-ai-checkbox
+               aria-label="Pilih saran {{ item.title }}"
+               class="h-4 w-4 rounded-none border-2 border-carbon text-blueprint accent-blueprint focus:ring-blueprint cursor-pointer shrink-0">
+        <input type="text"
+               name="title_{{ forloop.counter0 }}"
+               value="{{ item.title }}"
+               data-ai-title
+               aria-label="Judul saran sub-tugas"
+               class="flex-1 rounded-none border-2 border-carbon bg-cotton px-2.5 py-1.5 text-sm text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+        <select name="phase_{{ forloop.counter0 }}"
+                aria-label="Tahap sub-tugas"
+                class="rounded-none border-2 border-carbon px-2.5 py-1.5 text-xs bg-cotton text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+          {% for val, label in checkpoint_phases %}
+            <option value="{{ val }}" {% if item.phase == val %}selected{% elif not item.phase and val == 'CUSTOM' %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <input type="number"
+                 name="estimated_minutes_{{ forloop.counter0 }}"
+                 value="{{ item.estimated_minutes|default:30 }}"
+                 min="1"
+                 max="600"
+                 data-ai-minutes
+                 aria-label="Estimasi menit"
+                 class="w-16 rounded-none border-2 border-carbon bg-cotton px-2 py-1.5 font-mono text-xs text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+          <span class="font-mono text-[11px] uppercase text-graphite font-bold">mnt</span>
+        </div>
+      </div>
+    {% empty %}
+      <p class="font-sans text-xs text-graphite bg-vellum border border-carbon/30 p-3">
+        Belum ada saran yang dihasilkan. Coba tambahkan sedikit konteks tugas lalu ulangi.
+      </p>
+    {% endfor %}
+
+    {% if suggestions %}
+      <div class="flex items-center justify-end gap-2 pt-2 font-mono text-xs uppercase font-bold">
+        <button type="button"
+                onclick="document.getElementById('ai-checkpoint-preview-box').innerHTML = ''"
+                class="uppercase min-h-[38px] inline-flex items-center px-3.5 py-1.5 border-2 border-carbon bg-vellum text-carbon hover:bg-cadmium transition-colors">
+          Batal
+        </button>
+        <button type="submit"
+                id="ai-apply-btn"
+                class="uppercase min-h-[38px] inline-flex items-center px-4 py-1.5 border-2 border-carbon bg-blueprint hover:bg-carbon disabled:opacity-50 disabled:cursor-not-allowed text-white transition-colors">
+          Terapkan Checkpoint
+        </button>
+      </div>
+    {% endif %}
+  </form>
+</div>
+{% if suggestions %}
+<script>
+  (function () {
+    var form = document.getElementById('ai-checkpoint-apply-form');
+    if (!form) return;
+    var toggleBtn = document.getElementById('ai-toggle-all-btn');
+    var summaryEl = document.getElementById('ai-selection-summary');
+    var applyBtn = document.getElementById('ai-apply-btn');
+    var rows = Array.prototype.slice.call(form.querySelectorAll('[data-ai-row]'));
+
+    function formatMinutes(total) {
+      total = Math.max(0, Math.round(total));
+      var h = Math.floor(total / 60);
+      var m = total % 60;
+      if (h > 0 && m > 0) return h + ' jam ' + m + ' mnt';
+      if (h > 0) return h + ' jam';
+      return m + ' mnt';
+    }
+
+    function updateSummary() {
+      var checkedCount = 0;
+      var validCheckedCount = 0;
+      var totalMinutes = 0;
+      rows.forEach(function (row) {
+        var cb = row.querySelector('[data-ai-checkbox]');
+        var titleInput = row.querySelector('[data-ai-title]');
+        var minsInput = row.querySelector('[data-ai-minutes]');
+        var titleText = titleInput ? titleInput.value.trim() : '';
+        if (cb && cb.checked) {
+          checkedCount += 1;
+          if (titleText.length > 0) {
+            validCheckedCount += 1;
+            var mins = parseInt(minsInput ? minsInput.value : '0', 10);
+            if (!isNaN(mins) && mins > 0) totalMinutes += mins;
+          }
+        }
+      });
+      if (summaryEl) {
+        summaryEl.textContent = validCheckedCount + '/' + rows.length + ' dipilih · Total ' + formatMinutes(totalMinutes);
+      }
+      if (applyBtn) {
+        applyBtn.disabled = validCheckedCount === 0;
+      }
+      if (toggleBtn) {
+        toggleBtn.textContent = checkedCount === rows.length ? 'Batal Pilih Semua' : 'Pilih Semua';
+      }
+    }
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function () {
+        var allChecked = rows.every(function (row) {
+          var cb = row.querySelector('[data-ai-checkbox]');
+          return cb && cb.checked;
+        });
+        rows.forEach(function (row) {
+          var cb = row.querySelector('[data-ai-checkbox]');
+          if (cb) cb.checked = !allChecked;
+        });
+        updateSummary();
+      });
+    }
+
+    form.addEventListener('change', updateSummary);
+    form.addEventListener('input', updateSummary);
+    updateSummary();
+  })();
+</script>
+{% endif %}

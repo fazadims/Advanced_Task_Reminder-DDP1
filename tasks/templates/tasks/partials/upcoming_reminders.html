@@ -1,0 +1,32 @@
+{% load task_ux %}
+<div id="upcoming-reminders" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if reminders %}
+    <ul class="space-y-2.5">
+      {% for r in reminders %}
+        {% with rdl=r.scheduled_for|relative_deadline %}
+        <li class="p-3 border border-carbon/30 border-l-4 text-xs {% if r.escalation_level == 3 %}bg-[#FDECE8] border-l-vermilion{% elif r.escalation_level == 2 %}bg-cadmium/20 border-l-cadmium{% else %}bg-cotton border-l-blueprint{% endif %}">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="font-mono font-bold uppercase text-[11px] {% if r.escalation_level == 3 %}text-vermilion{% elif r.escalation_level == 2 %}text-carbon{% else %}text-blueprint{% endif %}">
+              L{{ r.escalation_level }} · {{ r.escalation_level|reminder_escalation_label }}
+            </span>
+            <span class="px-2 py-0.5 border border-carbon/40 bg-vellum font-mono text-[11px] uppercase font-bold text-carbon">
+              {{ r.status|reminder_status_label }}
+            </span>
+          </div>
+          <p class="text-carbon font-medium leading-relaxed">
+            {% if r.message %}{{ r.message }}{% elif r.checkpoint %}{{ r.checkpoint.title }}{% else %}{{ task.title }}{% endif %}
+          </p>
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mt-2 pt-1.5 border-t border-carbon/20 font-mono text-[11px] text-graphite">
+            <span>{{ r.scheduled_for|date:"d M Y, H:i" }}</span>
+            <span class="font-bold uppercase {% if rdl.is_overdue %}text-vermilion{% else %}text-carbon{% endif %}">{{ rdl.text }}</span>
+          </div>
+        </li>
+        {% endwith %}
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="text-xs text-graphite leading-relaxed">
+      Belum ada pengingat terjadwal. Pengingat dibuat otomatis mengikuti tenggat tugas &amp; checkpoint aktif.
+    </p>
+  {% endif %}
+</div>

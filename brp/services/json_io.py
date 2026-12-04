@@ -2,10 +2,12 @@ import json
 from pathlib import Path
 from django.conf import settings
 from django.db import transaction
-from brp.models import Course, GradingComponent
+from brp.models import Course, GradingComponent, MAX_TOTAL_WEIGHT
+from brp.services.matcher import remap_unmapped_tasks_for_course
 
 
 VALID_CATEGORIES = {choice[0] for choice in GradingComponent.CATEGORY_CHOICES}
+LEGACY_CATEGORY_ALIASES = {"TUGAS": "TP"}
 
 
 def export_courses_to_json(user) -> str:
@@ -72,7 +74,8 @@ def import_courses_from_json(user, raw_json: str) -> dict:
         validated_comps = []
         for comp in raw_comps:
             comp_name = str(comp.get("name", "")).strip()
-            category = str(comp.get("category", "LAINNYA")).strip().upper()
+            raw_cat = str(comp.get("category", "LAINNYA")).strip().upper()
+            category = LEGACY_CATEGORY_ALIASES.get(raw_cat, raw_cat)
             if category not in VALID_CATEGORIES:
                 category = "LAINNYA"
 
@@ -93,8 +96,10 @@ def import_courses_from_json(user, raw_json: str) -> dict:
                 "item_count": item_count,
             })
 
-        if total_weight > 100.01:
-            raise ValueError(f"Total bobot untuk {code} melebihi 100% ({total_weight:.1f}%).")
+        if total_weight > MAX_TOTAL_WEIGHT + 0.01:
+            raise ValueError(
+                f"Total bobot untuk {code} melebihi batas maksimal {int(MAX_TOTAL_WEIGHT)}% ({total_weight:.1f}%)."
+            )
 
         validated_courses.append({
             "code": code,
@@ -106,6 +111,7 @@ def import_courses_from_json(user, raw_json: str) -> dict:
 
     created_count = 0
     updated_count = 0
+    remapped_count = 0
     with transaction.atomic():
         for c in validated_courses:
             course, created = Course.objects.update_or_create(
@@ -133,8 +139,9 @@ def import_courses_from_json(user, raw_json: str) -> dict:
                 )
                 for comp in c["components"]
             ])
+            remapped_count += remap_unmapped_tasks_for_course(course)
 
-    return {"created": created_count, "updated": updated_count}
+    return {"created": created_count, "updated": updated_count, "remapped": remapped_count}
 
 
 def apply_builtin_preset(user, preset_filename: str = "fasilkom_sem1.json") -> dict:

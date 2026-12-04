@@ -7,20 +7,20 @@
       "name": "Dasar-Dasar Pemrograman 1",
       "sks": 4,
       "components": [
-        {"name": "Lab 1-10", "category": "LAB", "weight_percentage": "20.0", "item_count": 10},
-        {"name": "Tugas Pemrograman 1-4", "category": "TUGAS", "weight_percentage": "24.0", "item_count": 4},
-        {"name": "Kuis", "category": "KUIS", "weight_percentage": "16.0", "item_count": 4},
-        {"name": "UTS", "category": "UTS", "weight_percentage": "20.0", "item_count": 1},
-        {"name": "UAS", "category": "UAS", "weight_percentage": "20.0", "item_count": 1}
+        {"name": "Praktikum Lab (closed book)", "category": "LAB", "weight_percentage": "10.0", "item_count": 10},
+        {"name": "Kuis (closed book)", "category": "KUIS", "weight_percentage": "10.0", "item_count": 4},
+        {"name": "UTS (closed book)", "category": "UTS", "weight_percentage": "30.0", "item_count": 1},
+        {"name": "UAS (closed book)", "category": "UAS", "weight_percentage": "40.0", "item_count": 1},
+        {"name": "Tugas Proyek Akhir", "category": "PROYEK", "weight_percentage": "15.0", "item_count": 1}
       ]
     },
     {
       "code": "CSGE601010",
-      "name": "Matematika Diskrit 1",
+      "name": "Matematika Diskret 1",
       "sks": 3,
       "components": [
-        {"name": "Tugas & Latihan", "category": "TUGAS", "weight_percentage": "20.0", "item_count": 5},
-        {"name": "Kuis", "category": "KUIS", "weight_percentage": "20.0", "item_count": 4},
+        {"name": "Pre-class Quiz (12 terbaik)", "category": "KUIS", "weight_percentage": "12.0", "item_count": 12},
+        {"name": "Post-class Quiz (7 terbaik)", "category": "KUIS", "weight_percentage": "28.0", "item_count": 7},
         {"name": "UTS", "category": "UTS", "weight_percentage": "30.0", "item_count": 1},
         {"name": "UAS", "category": "UAS", "weight_percentage": "30.0", "item_count": 1}
       ]
@@ -30,10 +30,23 @@
       "name": "Kalkulus 1",
       "sks": 3,
       "components": [
-        {"name": "Kuis", "category": "KUIS", "weight_percentage": "25.0", "item_count": 4},
-        {"name": "Tugas Kelompok", "category": "TUGAS", "weight_percentage": "15.0", "item_count": 3},
+        {"name": "Kuis", "category": "KUIS", "weight_percentage": "22.0", "item_count": 4},
+        {"name": "Tugas Individu", "category": "TP", "weight_percentage": "8.0", "item_count": 4},
+        {"name": "Tugas Kelompok", "category": "TP", "weight_percentage": "12.0", "item_count": 3},
+        {"name": "UTS", "category": "UTS", "weight_percentage": "29.0", "item_count": 1},
+        {"name": "UAS", "category": "UAS", "weight_percentage": "29.0", "item_count": 1}
+      ]
+    },
+    {
+      "code": "CSCM601150",
+      "name": "Pengantar Sistem Digital",
+      "sks": 4,
+      "components": [
+        {"name": "Tugas Mandiri (8)", "category": "TP", "weight_percentage": "15.0", "item_count": 8},
+        {"name": "Lab (8)", "category": "LAB", "weight_percentage": "15.0", "item_count": 8},
         {"name": "UTS", "category": "UTS", "weight_percentage": "30.0", "item_count": 1},
-        {"name": "UAS", "category": "UAS", "weight_percentage": "30.0", "item_count": 1}
+        {"name": "UAS", "category": "UAS", "weight_percentage": "35.0", "item_count": 1},
+        {"name": "Quiz", "category": "KUIS", "weight_percentage": "5.0", "item_count": 2}
       ]
     }
   ]

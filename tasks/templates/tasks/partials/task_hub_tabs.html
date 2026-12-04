@@ -1,0 +1,14 @@
+{% with active_url=request.resolver_match.url_name %}
+<nav aria-label="Navigasi tugas" class="mb-5 bg-vellum border-2 border-carbon p-2 flex flex-wrap items-center gap-1.5 font-mono text-xs uppercase font-bold">
+  <a href="{% url 'tasks:task_list' %}"
+     class="inline-flex items-center min-h-[38px] px-3.5 py-2 border-2 transition-colors {% if active_url == 'task_list' %}bg-carbon text-cadmium border-carbon{% else %}bg-cotton text-carbon border-carbon/30 hover:border-carbon hover:bg-cadmium{% endif %}"
+     {% if active_url == 'task_list' %}aria-current="page"{% endif %}>
+    Daftar Tugas
+  </a>
+  <a href="{% url 'tasks:task_history' %}"
+     class="inline-flex items-center min-h-[38px] px-3.5 py-2 border-2 transition-colors {% if active_url == 'task_history' %}bg-carbon text-cadmium border-carbon{% else %}bg-cotton text-carbon border-carbon/30 hover:border-carbon hover:bg-cadmium{% endif %}"
+     {% if active_url == 'task_history' %}aria-current="page"{% endif %}>
+    Riwayat &amp; Evaluasi
+  </a>
+</nav>
+{% endwith %}

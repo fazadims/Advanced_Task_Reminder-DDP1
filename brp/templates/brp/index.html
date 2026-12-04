@@ -1,344 +1,1027 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manajemen BRP & Bobot Penilaian</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-    <nav class="bg-indigo-700 text-white px-6 py-4 shadow">
-        <div class="max-w-6xl mx-auto flex justify-between items-center">
-            <h1 class="text-xl font-bold">BRP & Bobot Penilaian</h1>
-            <div class="flex items-center gap-4 text-sm">
-                <a href="/" class="hover:underline">Dashboard Utama</a>
-                <form action="{% url 'brp:load_demo' %}" method="POST">
-                    {% csrf_token %}
-                    <button type="submit" class="bg-amber-400 text-slate-900 font-semibold px-3 py-1.5 rounded hover:bg-amber-300 transition">
-                        ⚡ Muat Demo Fasilkom
-                    </button>
-                </form>
-                <div class="flex flex-wrap items-center gap-2 mt-2">
-    <form action="{% url 'brp:load_preset' %}" method="POST">
-        {% csrf_token %}
-        <button type="submit" class="px-3 py-2 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700">
-            Preset Sem 1 Fasilkom
-        </button>
-    </form>
+{% extends "base.html" %}
+{% block title %}Manajemen BRP &amp; Sync — ATR{% endblock %}
 
-    <a href="{% url 'brp:export_json' %}" class="px-3 py-2 bg-slate-800 text-white text-xs font-semibold rounded-lg hover:bg-slate-900">
-        Export .JSON
-    </a>
+{% block content %}
+<div class="space-y-6">
 
-    <form action="{% url 'brp:import_json' %}" method="POST" enctype="multipart/form-data" class="flex items-center gap-1 bg-white px-2 py-1 rounded-lg">
-        {% csrf_token %}
-        <input type="file" name="json_file" accept=".json" required class="text-xs text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
-        <button type="submit" class="px-3 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-lg hover:bg-indigo-700">
-            Import .JSON
-        </button>
-    </form>
-</div>
+    <!-- 1. SLIM ARCHITECTURAL MASTHEAD (Tier 1 Anchor) -->
+    <section aria-labelledby="brp-heading" class="bg-vellum border-4 border-carbon hard-offset blueprint-grid p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-xs uppercase font-bold text-blueprint tracking-widest">
+                        MATA KULIAH // BOBOT BRP &amp; SINKRONISASI
+                    </span>
+                    <span class="font-mono text-[11px] uppercase font-bold px-2.5 py-0.5 bg-carbon text-cadmium tabular-nums">
+                        {{ courses|length }} MATKUL · {{ tasks|length }} TUGAS
+                    </span>
+                    {% if gcal_connected %}
+                        <span class="font-mono text-[11px] uppercase font-bold px-2.5 py-0.5 bg-blueprint text-white">
+                            ● GCAL TERHUBUNG
+                        </span>
+                    {% endif %}
+                </div>
+                <h1 id="brp-heading" class="font-display font-extrabold uppercase text-3xl sm:text-4xl text-carbon tracking-tight leading-none">
+                    BRP <span class="text-vermilion">//</span> BOBOT &amp; SINKRON
+                </h1>
+                <p class="font-sans text-sm text-graphite max-w-2xl leading-relaxed">
+                    Kelola mata kuliah, ekstrak bobot dari BRP PDF/teks, sinkronkan kalender SCELE (.ics) &amp; Google Calendar, atau impor preset Fasilkom.
+                </p>
             </div>
         </div>
+    </section>
+
+    <!-- 2. 3-TAB WORKSPACE NAVIGATION (Tier 2 shadowless) -->
+    <nav aria-label="Navigasi bagian BRP" role="tablist" class="bg-vellum border-2 border-carbon p-2 flex flex-wrap gap-2 font-mono text-xs uppercase font-bold">
+        <button type="button"
+                id="brp-tab-courses"
+                role="tab"
+                data-brp-tab="courses"
+                aria-controls="brp-panel-courses"
+                aria-selected="{% if active_tab == 'courses' %}true{% else %}false{% endif %}"
+                class="uppercase min-h-[40px] inline-flex items-center gap-2 px-4 py-2 border-2 transition-colors {% if active_tab == 'courses' %}bg-carbon text-cadmium border-carbon{% else %}bg-cotton text-carbon border-carbon/30 hover:border-carbon hover:bg-cadmium{% endif %}">
+            <span>Mata Kuliah &amp; Bobot</span>
+            <span class="px-1.5 py-0.5 text-[11px] tabular-nums {% if active_tab == 'courses' %}bg-cadmium text-carbon{% else %}bg-carbon text-cotton{% endif %}">{{ courses|length }}</span>
+        </button>
+
+        <button type="button"
+                id="brp-tab-sync"
+                role="tab"
+                data-brp-tab="sync"
+                aria-controls="brp-panel-sync"
+                aria-selected="{% if active_tab == 'sync' %}true{% else %}false{% endif %}"
+                class="uppercase min-h-[40px] inline-flex items-center gap-2 px-4 py-2 border-2 transition-colors {% if active_tab == 'sync' %}bg-carbon text-cadmium border-carbon{% else %}bg-cotton text-carbon border-carbon/30 hover:border-carbon hover:bg-cadmium{% endif %}">
+            <span>Sinkronisasi Kalender</span>
+            {% if gcal_connected %}
+                <span class="w-2 h-2 bg-blueprint inline-block" aria-hidden="true"></span>
+            {% endif %}
+        </button>
+
+        <button type="button"
+                id="brp-tab-presets"
+                role="tab"
+                data-brp-tab="presets"
+                aria-controls="brp-panel-presets"
+                aria-selected="{% if active_tab == 'presets' %}true{% else %}false{% endif %}"
+                class="uppercase min-h-[40px] inline-flex items-center gap-2 px-4 py-2 border-2 transition-colors {% if active_tab == 'presets' %}bg-carbon text-cadmium border-carbon{% else %}bg-cotton text-carbon border-carbon/30 hover:border-carbon hover:bg-cadmium{% endif %}">
+            <span>Preset &amp; Backup</span>
+        </button>
     </nav>
 
-    <main class="max-w-6xl mx-auto p-6 space-y-6">
-        {% if messages %}
-            <div class="space-y-2">
-                {% for message in messages %}
-                    <div class="p-3 rounded-lg text-sm font-medium bg-indigo-100 text-indigo-900 border border-indigo-200">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            </div>
-        {% endif %}
+    <!-- ================================================================== -->
+    <!-- TAB 1: MATA KULIAH & BOBOT BRP                                     -->
+    <!-- ================================================================== -->
+    <div id="brp-panel-courses"
+         role="tabpanel"
+         aria-labelledby="brp-tab-courses"
+         class="space-y-6 {% if active_tab != 'courses' %}hidden{% endif %}">
 
-        <!-- Form Tambah Mata Kuliah -->
-        <section class="bg-white p-5 rounded-xl shadow-sm border border-slate-200"> 
-            <h2 class="text-lg font-bold mb-3">Tambah Mata Kuliah Baru</h2>
-            <form action="{% url 'brp:add_course' %}" method="POST" class="grid grid-cols-1 md:grid-cols-5 gap-3">
-                {% csrf_token %}
-                <input type="text" name="code" placeholder="Kode (mis. CSGE601020)" required class="border rounded-lg px-3 py-2 text-sm">
-                <input type="text" name="name" placeholder="Nama Mata Kuliah" required class="border rounded-lg px-3 py-2 text-sm md:col-span-2">
-                <input type="number" name="sks" value="4" min="1" max="6" placeholder="SKS" class="border rounded-lg px-3 py-2 text-sm">
-                <button type="submit" class="bg-indigo-600 text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-indigo-700">
-                    + Tambah Matkul
-                </button>
-            </form>
-        </section>
-
-<!-- Sinkronisasi Kalender SCELE / EMAS2 (.ics) -->
-        <section class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-800">Sync Kalender SCELE / EMAS2 (.ics)</h2>
-                    <p class="text-xs text-slate-500">Tempel URL export kalender SCELE atau unggah file .ics untuk menarik deadline & memetakan bobot BRP secara otomatis.</p>
+        {% if brp_preview %}
+        <!-- AUTO-EXTRACT PREVIEW PANEL (Tier 1 Focal Alert) -->
+        <section id="brp-preview-panel"
+                 data-existing-weight="{{ brp_preview.existing_total_weight }}"
+                 data-max-weight="{{ max_total_weight }}"
+                 aria-labelledby="preview-dossier-heading"
+                 class="scroll-mt-32 border-4 border-vermilion bg-vellum hard-offset">
+            <div class="px-5 py-4 bg-blueprint text-white border-b-4 border-carbon flex flex-wrap items-start justify-between gap-4">
+                <div class="space-y-1.5">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-cadmium text-carbon border-2 border-carbon font-mono text-[11px] font-bold uppercase tracking-wider">
+                        Pratinjau Hasil Auto-Extract BRP
+                    </span>
+                    <h2 id="preview-dossier-heading" class="font-sans font-bold text-lg sm:text-xl text-white leading-snug">
+                        {{ brp_preview.course.code }} — {{ brp_preview.course.name }}
+                    </h2>
+                    <p class="font-sans text-xs sm:text-sm text-cotton/90 leading-relaxed">
+                        Sumber: <span class="font-mono font-bold text-cadmium">{{ brp_preview.source_name }}</span>.
+                        Periksa, sunting, atau hapus baris yang tidak diperlukan sebelum menyimpan ke BRP.
+                    </p>
                 </div>
-                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    {{ tasks|length }} Tugas Tersinkronisasi
-                </span>
+                <div id="preview-total-badge"
+                     class="px-3.5 py-2 font-mono text-xs font-bold uppercase border-2 border-carbon bg-cadmium text-carbon hard-offset-sm tabular-nums">
+                    Total Terpilih: {{ brp_preview.total_weight|floatformat:1 }}%
+                </div>
             </div>
 
-            <form action="{% url 'brp:sync_scele' %}" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <form action="{% url 'brp:confirm_parse' brp_preview.course.id %}" method="POST" id="brp-preview-form" class="p-5 sm:p-6 space-y-5">
                 {% csrf_token %}
-                <input
-                    type="url"
-                    name="ics_url"
-                    placeholder="https://scele.cs.ui.ac.id/calendar/export_execute.php?..."
-                    class="border rounded-lg px-3 py-2 text-sm md:col-span-6"
-                >
-                <input
-                    type="file"
-                    name="ics_file"
-                    accept=".ics"
-                    class="border rounded-lg px-2.5 py-1.5 text-xs text-slate-600 md:col-span-4 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
-                >
-                <button type="submit" class="bg-indigo-600 text-white font-semibold rounded-lg px-4 py-2 text-sm hover:bg-indigo-700 md:col-span-2">
-                    Sync SCELE
-                </button>
-            </form>
-
-            {% if tasks %}
-                <div class="overflow-x-auto border-t pt-3">
-                    <table class="w-full text-sm text-left">
-                        <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
+                <div class="border-2 border-carbon md:overflow-x-auto">
+                    <table class="block md:table w-full text-sm text-left border-collapse">
+                        <thead class="hidden md:table-header-group bg-carbon text-cotton font-mono text-[11px] uppercase tracking-wider">
                             <tr>
-                                <th class="px-4 py-2">Tugas / Event</th>
-                                <th class="px-4 py-2">Mata Kuliah</th>
-                                <th class="px-4 py-2">Komponen BRP</th>
-                                <th class="px-4 py-2">Estimasi Bobot</th>
-                                <th class="px-4 py-2">Deadline (WIB)</th>
+                                <th class="px-3 py-2.5 w-12 text-center border-r border-cotton/20">Pilih</th>
+                                <th class="px-3 py-2.5 border-r border-cotton/20">Nama Komponen</th>
+                                <th class="px-3 py-2.5 border-r border-cotton/20">Kategori</th>
+                                <th class="px-3 py-2.5 w-28 border-r border-cotton/20">Bobot (%)</th>
+                                <th class="px-3 py-2.5 w-24 border-r border-cotton/20">Jumlah Item</th>
+                                <th class="px-3 py-2.5 w-28 border-r border-cotton/20">Bobot / Item</th>
+                                <th class="px-3 py-2.5 w-20 text-right">Hapus</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y">
-                            {% for task in tasks %}
-                                <tr>
-                                    <td class="px-4 py-2 font-medium text-slate-800">{{ task.title }}</td>
-                                    <td class="px-4 py-2">
-                                        {% if task.course %}
-                                            <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">{{ task.course.code }}</span>
-                                        {% else %}
-                                            <span class="text-xs text-slate-400">Belum terpetakan</span>
-                                        {% endif %}
-                                    </td>
-                                    <td class="px-4 py-2 text-xs text-slate-600">
-                                        {% if task.grading_component %}
-                                            {{ task.grading_component.name }}
-                                        {% else %}
-                                            -
-                                        {% endif %}
-                                    </td>
-                                    <td class="px-4 py-2 font-semibold text-emerald-700">
-                                        {% if task.estimated_weight > 0 %}
-                                            {{ task.estimated_weight|floatformat:2 }}%
-                                        {% else %}
-                                            -
-                                        {% endif %}
-                                    </td>
-                                    <td class="px-4 py-2 text-xs font-medium text-slate-700">
-                                        {{ task.deadline|date:"d M Y, H:i" }}
-                                    </td>
-                                </tr>
+                        <tbody id="preview-rows-body" class="block md:table-row-group divide-y-2 divide-carbon bg-vellum">
+                            {% for item in brp_preview.items %}
+                            <tr class="preview-row block md:table-row p-4 md:p-0 space-y-3 md:space-y-0 hover:bg-cotton/70" data-row-idx="{{ forloop.counter0 }}">
+                                <td class="flex items-center justify-between md:table-cell md:px-3 md:py-2.5 md:text-center md:border-r md:border-carbon/20">
+                                    <input type="hidden" name="row_index" value="{{ forloop.counter0 }}">
+                                    <label class="inline-flex items-center gap-2 font-mono text-[11px] uppercase font-bold text-carbon md:justify-center">
+                                        <input type="checkbox" name="selected" value="{{ forloop.counter0 }}" checked
+                                               aria-label="Pilih komponen {{ item.name }}"
+                                               class="preview-select h-4 w-4 rounded-none border-2 border-carbon text-blueprint accent-blueprint focus:ring-blueprint">
+                                        <span class="md:hidden">Pilih Komponen #{{ forloop.counter }}</span>
+                                    </label>
+                                    <span class="md:hidden font-mono text-xs font-bold text-blueprint tabular-nums preview-per-item-mobile"></span>
+                                </td>
+                                <td class="block md:table-cell md:px-3 md:py-2.5 md:border-r md:border-carbon/20">
+                                    <span class="block md:hidden font-mono text-[11px] uppercase font-bold text-graphite mb-1">Nama Komponen</span>
+                                    <input type="text" name="name_{{ forloop.counter0 }}" value="{{ item.name }}" required
+                                           class="w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-2 text-sm text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                                </td>
+                                <td class="block md:table-cell md:px-3 md:py-2.5 md:border-r md:border-carbon/20">
+                                    <span class="block md:hidden font-mono text-[11px] uppercase font-bold text-graphite mb-1">Kategori</span>
+                                    <select name="category_{{ forloop.counter0 }}"
+                                            class="w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-2 text-sm text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                                        {% for val, label in categories %}
+                                            <option value="{{ val }}" {% if item.category == val %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td class="block md:table-cell md:px-3 md:py-2.5 md:border-r md:border-carbon/20">
+                                    <span class="block md:hidden font-mono text-[11px] uppercase font-bold text-graphite mb-1">Bobot (%)</span>
+                                    <input type="number" step="0.1" min="0.1" max="100" name="weight_{{ forloop.counter0 }}" value="{{ item.weight_percentage }}" required
+                                           class="preview-weight w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-2 font-mono text-sm text-carbon tabular-nums focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                                </td>
+                                <td class="block md:table-cell md:px-3 md:py-2.5 md:border-r md:border-carbon/20">
+                                    <span class="block md:hidden font-mono text-[11px] uppercase font-bold text-graphite mb-1">Jumlah Item</span>
+                                    <input type="number" min="1" max="50" name="item_count_{{ forloop.counter0 }}" value="{{ item.item_count }}" required
+                                           class="preview-count w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-2 font-mono text-sm text-carbon tabular-nums focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                                </td>
+                                <td class="flex items-center justify-between md:table-cell md:px-3 md:py-2.5 font-mono font-bold text-blueprint text-xs sm:text-sm tabular-nums md:border-r md:border-carbon/20">
+                                    <span class="md:hidden text-[11px] uppercase text-graphite">Bobot / Item</span>
+                                    <span class="preview-per-item">-</span>
+                                </td>
+                                <td class="block md:table-cell md:px-3 md:py-2.5 text-right">
+                                    <button type="button" onclick="removePreviewRow(this)"
+                                            class="uppercase w-full md:w-auto min-h-[36px] inline-flex items-center justify-center px-3 py-1.5 border border-vermilion text-vermilion hover:bg-vermilion hover:text-white font-mono text-xs font-bold transition-colors">
+                                        Hapus
+                                    </button>
+                                </td>
+                            </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-            {% endif %}
-        </section>
-        <!-- Integrasi Google Calendar Two-Way Sync (F1.4) -->
-        <section class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
-            <div>
-                <h2 class="text-lg font-bold text-slate-800">Google Calendar Two-Way Sync</h2>
-                <p class="text-xs text-slate-500">
-                    Kirim deadline tugas ke Google Calendar dan tarik pembaruan jadwal secara dua arah.
-                </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                {% if user.preference.gcal_credentials_json %}
-                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        ● Terhubung
-                    </span>
-                    <form action="{% url 'core:gcal_sync' %}" method="POST">
-                        {% csrf_token %}
-                        <button type="submit" class="bg-indigo-600 text-white font-semibold rounded-lg px-4 py-2 text-xs hover:bg-indigo-700">
-                            Sync GCal Sekarang
-                        </button>
-                    </form>
-                    <form action="{% url 'core:gcal_disconnect' %}" method="POST">
-                        {% csrf_token %}
-                        <button type="submit" class="bg-rose-50 text-rose-600 border border-rose-200 font-semibold rounded-lg px-3 py-2 text-xs hover:bg-rose-100">
-                            Putuskan
-                        </button>
-                    </form>
-                {% else %}
-                    <a href="{% url 'core:gcal_connect' %}" class="bg-slate-800 text-white font-semibold rounded-lg px-4 py-2 text-xs hover:bg-slate-900">
-                        Hubungkan Google Calendar
-                    </a>
-                {% endif %}
-            </div>
-        </section>
-        <!-- Daftar Mata Kuliah & Komponen BRP -->
-        <section class="space-y-6">
-            {% for course in courses %}
-                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
-                    <div class="flex flex-wrap justify-between items-center border-b pb-3 gap-2">
-                        <div>
-                            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">{{ course.code }} • {{ course.sks }} SKS</span>
-                            <h3 class="text-xl font-bold">{{ course.name }}</h3>
+
+                <div class="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-carbon/25">
+                    <button type="button" id="add-preview-row-btn"
+                            class="uppercase min-h-[38px] inline-flex items-center px-3.5 py-2 bg-cotton hover:bg-cadmium text-carbon border-2 border-carbon font-mono text-xs font-bold transition-colors">
+                        + Tambah Baris
+                    </button>
+
+                    {% if brp_preview.has_existing_components %}
+                        <div class="flex flex-wrap items-center gap-4 text-xs text-carbon bg-cotton px-4 py-2.5 border border-carbon/30">
+                            <span class="font-mono font-bold uppercase text-blueprint">Mode Simpan:</span>
+                            <label class="inline-flex items-center gap-2 cursor-pointer font-medium">
+                                <input type="radio" name="save_mode" value="replace"
+                                       {% if brp_preview.default_save_mode == 'replace' %}checked{% endif %}
+                                       class="preview-save-mode border-2 border-carbon text-blueprint accent-blueprint focus:ring-blueprint">
+                                <span>Timpa komponen lama <span class="font-mono text-[11px] text-graphite tabular-nums">(saat ini {{ brp_preview.existing_total_weight|floatformat:1 }}%)</span></span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 cursor-pointer font-medium">
+                                <input type="radio" name="save_mode" value="append"
+                                       {% if brp_preview.default_save_mode == 'append' %}checked{% endif %}
+                                       class="preview-save-mode border-2 border-carbon text-blueprint accent-blueprint focus:ring-blueprint">
+                                <span>Tambahkan ke komponen yang ada</span>
+                            </label>
                         </div>
-                        <div class="flex items-center gap-3">
-                            <span class="px-3 py-1 rounded-full text-sm font-bold {% if course.is_weight_valid %}bg-emerald-100 text-emerald-800{% else %}bg-amber-100 text-amber-800{% endif %}">
-                                Total Bobot: {{ course.total_weight|floatformat:1 }}% / 100%
+                    {% else %}
+                        <input type="hidden" name="save_mode" value="append" class="preview-save-mode">
+                        <span class="font-mono text-[11px] uppercase text-graphite">
+                            Komponen baru akan langsung disimpan ke mata kuliah ini.
+                        </span>
+                    {% endif %}
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+                    <button type="submit" form="cancel-brp-preview-form"
+                            class="uppercase min-h-[40px] inline-flex items-center px-4 py-2 bg-cotton hover:bg-carbon hover:text-cotton text-carbon border-2 border-carbon font-mono text-xs font-bold transition-colors">
+                        Batalkan Pratinjau
+                    </button>
+                    <button type="submit" id="confirm-brp-save-btn"
+                            class="uppercase min-h-[40px] inline-flex items-center px-6 py-2 bg-vermilion hover:bg-carbon text-white border-2 border-carbon hard-offset-sm font-display font-bold text-xs sm:text-sm tracking-wide transition-colors">
+                        Simpan ke BRP
+                    </button>
+                </div>
+            </form>
+            <form id="cancel-brp-preview-form" action="{% url 'brp:cancel_parse' %}" method="POST" class="hidden">
+                {% csrf_token %}
+            </form>
+        </section>
+        {% endif %}
+
+        <!-- COLLAPSIBLE ADD COURSE DRAWER (Tier 2 shadowless) -->
+        <details id="add-course-drawer" {% if not courses %}open{% endif %} class="bg-vellum border-2 border-carbon">
+            <summary class="list-none cursor-pointer select-none px-5 py-3.5 bg-carbon text-cotton flex flex-wrap items-center justify-between gap-2 hover:bg-blueprint transition-colors">
+                <span class="font-display font-bold uppercase tracking-wider text-sm inline-flex items-center gap-2">
+                    <span class="px-2 py-0.5 bg-cadmium text-carbon font-mono text-xs font-bold">+</span>
+                    <span>Tambah Mata Kuliah Baru</span>
+                </span>
+                <span class="font-mono text-[11px] uppercase text-cadmium font-bold inline-flex items-center gap-1.5">
+                    <span>BUKA FORM</span>
+                    <span class="atr-chevron" aria-hidden="true">▾</span>
+                </span>
+            </summary>
+            <div class="p-5 border-t-2 border-carbon">
+                <form action="{% url 'brp:add_course' %}" method="POST" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                    {% csrf_token %}
+                    <div class="md:col-span-3">
+                        <label for="new-course-code" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Kode Matkul</label>
+                        <input id="new-course-code" type="text" name="code" placeholder="Kode (mis. CSGE601020)" required
+                               class="w-full rounded-none border-2 border-carbon bg-cotton px-3 py-2 text-sm font-mono text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                    </div>
+                    <div class="md:col-span-5">
+                        <label for="new-course-name" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Nama Mata Kuliah</label>
+                        <input id="new-course-name" type="text" name="name" placeholder="Nama Mata Kuliah" required
+                               class="w-full rounded-none border-2 border-carbon bg-cotton px-3 py-2 text-sm text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="new-course-sks" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">SKS</label>
+                        <input id="new-course-sks" type="number" name="sks" value="4" min="1" max="6" placeholder="SKS"
+                               class="w-full rounded-none border-2 border-carbon bg-cotton px-3 py-2 text-sm font-mono tabular-nums text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                    </div>
+                    <div class="md:col-span-2">
+                        <button type="submit"
+                                class="uppercase w-full min-h-[40px] px-4 py-2 bg-vermilion hover:bg-carbon text-white border-2 border-carbon font-display font-bold text-xs tracking-wide transition-colors">
+                            + Tambah Matkul
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </details>
+
+        <!-- DAFTAR MATA KULIAH & KOMPONEN BRP -->
+        <section aria-label="Daftar Mata Kuliah dan Komponen BRP" class="space-y-5">
+            <div class="flex items-center justify-between gap-4 border-b-2 border-carbon pb-2">
+                <h2 class="font-display font-extrabold uppercase text-lg sm:text-xl text-carbon tracking-tight">
+                    DAFTAR MATA KULIAH <span class="text-vermilion">//</span> KOMPONEN BRP
+                </h2>
+                <div aria-hidden="true" class="hidden sm:block flex-1 h-2 hatch-band border border-carbon/40 bg-vellum max-w-xs"></div>
+            </div>
+
+            {% for course in courses %}
+                <article class="bg-vellum border-2 border-carbon">
+                    <!-- Course Header Bar (Inter Bold title for clean readability) -->
+                    <div class="px-5 py-4 bg-carbon text-cotton border-b-2 border-carbon flex flex-wrap justify-between items-center gap-4">
+                        <div class="min-w-0">
+                            <span class="font-mono text-[11px] font-bold uppercase tracking-widest text-cadmium tabular-nums">
+                                {{ course.code }} · {{ course.sks }} SKS
                             </span>
-                            <form action="{% url 'brp:delete_course' course.id %}" method="POST" onsubmit="return confirm('Hapus mata kuliah {{ course.name }} beserta semua komponennya?');">
+                            <h3 class="font-sans font-bold text-lg sm:text-xl text-cotton leading-snug mt-0.5 break-words">
+                                {{ course.name }}
+                            </h3>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            {% if course.is_weight_valid %}
+                                <span class="px-3 py-1.5 bg-blueprint text-white border-2 border-cadmium font-mono text-xs font-bold uppercase tabular-nums">
+                                    Total Bobot: {{ course.total_weight|floatformat:1 }}% / 100%
+                                </span>
+                            {% elif course.has_bonus_weight %}
+                                <span class="px-3 py-1.5 bg-blueprint text-white border-2 border-cadmium font-mono text-xs font-bold uppercase tabular-nums cursor-help"
+                                      title="Total melebihi 100% karena ada komponen bonus; nilai akhir maksimal 100 di SATU UI.">
+                                    Total Bobot: {{ course.total_weight|floatformat:1 }}% (Termasuk Bonus)
+                                </span>
+                            {% else %}
+                                <span class="px-3 py-1.5 bg-cadmium text-carbon border-2 border-carbon font-mono text-xs font-bold uppercase tabular-nums">
+                                    Total Bobot: {{ course.total_weight|floatformat:1 }}% / 100%
+                                </span>
+                            {% endif %}
+
+                            <form action="{% url 'brp:delete_course' course.id %}" method="POST"
+                                  onsubmit="return confirm('Hapus mata kuliah {{ course.name|escapejs }} beserta semua komponennya?');">
                                 {% csrf_token %}
-                                <button type="submit" class="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 transition">
+                                <button type="submit"
+                                        class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-carbon hover:bg-vermilion text-cotton hover:text-white border-2 border-vermilion font-mono text-xs font-bold tracking-wide transition-colors">
                                     Hapus Matkul
                                 </button>
                             </form>
                         </div>
                     </div>
 
-                    <!-- Tabel Komponen -->
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
-                                <tr>
-                                    <th class="px-4 py-2">Komponen</th>
-                                    <th class="px-4 py-2">Kategori</th>
-                                    <th class="px-4 py-2">Bobot Total</th>
-                                    <th class="px-4 py-2">Jumlah Item</th>
-                                    <th class="px-4 py-2">Bobot / Item</th>
-                                    <th class="px-4 py-2 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y">
-                                {% for comp in course.components.all %}
+                    <!-- Course Content -->
+                    <div class="p-5 sm:p-6 space-y-4">
+                        <!-- Tabel Komponen -->
+                        <div class="overflow-x-auto border border-carbon/35">
+                            <table class="w-full text-sm text-left border-collapse">
+                                <thead class="bg-cotton text-carbon border-b-2 border-carbon font-mono text-[11px] uppercase tracking-wider">
                                     <tr>
-                                        <td class="px-4 py-2 font-medium">{{ comp.name }}</td>
-                                        <td class="px-4 py-2">{{ comp.get_category_display }}</td>
-                                        <td class="px-4 py-2 font-semibold">{{ comp.weight_percentage }}%</td>
-                                        <td class="px-4 py-2">{{ comp.item_count }}x</td>
-                                        <td class="px-4 py-2 text-indigo-600 font-semibold">{{ comp.weight_per_item }}%</td>
-                                        <td class="px-4 py-2 text-right space-x-3">
-                                            <button type="button"
-                                                data-url="{% url 'brp:edit_component' comp.id %}"
-                                                data-name="{{ comp.name }}"
-                                                data-category="{{ comp.category }}"
-                                                data-weight="{{ comp.weight_percentage }}"
-                                                data-count="{{ comp.item_count }}"
-                                                onclick="openEditModal(this)"
-                                                class="text-indigo-600 hover:underline text-xs font-semibold">
-                                                Edit
-                                            </button>
-                                            <form action="{% url 'brp:delete_component' comp.id %}" method="POST" class="inline">
-                                                {% csrf_token %}
-                                                <button type="submit" class="text-rose-600 hover:underline text-xs font-semibold">Hapus</button>
-                                            </form>
-                                        </td>
+                                        <th class="px-4 py-2.5 border-r border-carbon/20">Komponen</th>
+                                        <th class="px-4 py-2.5 border-r border-carbon/20">Kategori</th>
+                                        <th class="px-4 py-2.5 border-r border-carbon/20">Bobot Total</th>
+                                        <th class="px-4 py-2.5 border-r border-carbon/20">Jumlah Item</th>
+                                        <th class="px-4 py-2.5 border-r border-carbon/20">Bobot / Item</th>
+                                        <th class="px-4 py-2.5 text-right">Aksi</th>
                                     </tr>
-                                {% empty %}
-                                    <tr>
-                                        <td colspan="6" class="px-4 py-4 text-center text-slate-400">Belum ada komponen penilaian. Tambahkan manual atau unggah BRP di bawah.</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Form Tambah Komponen Manual & Upload/Parse BRP -->
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t">
-                        <form action="{% url 'brp:add_component' course.id %}" method="POST" class="bg-slate-50 p-4 rounded-lg space-y-2">
-                            {% csrf_token %}
-                            <p class="text-xs font-bold uppercase text-slate-500">Tambah Komponen Manual</p>
-                            <div class="grid grid-cols-2 gap-2">
-                                <input type="text" name="name" placeholder="Nama (mis. TP 1-4)" required class="border rounded px-2.5 py-1.5 text-sm col-span-2 bg-white">
-                                <select name="category" class="border rounded px-2.5 py-1.5 text-sm bg-white">
-                                    {% for val, label in categories %}
-                                        <option value="{{ val }}">{{ label }}</option>
+                                </thead>
+                                <tbody class="divide-y divide-carbon/25 bg-vellum">
+                                    {% for comp in course.components.all %}
+                                        <tr class="hover:bg-cotton/70">
+                                            <td class="px-4 py-2.5 font-semibold text-carbon border-r border-carbon/15">{{ comp.name }}</td>
+                                            <td class="px-4 py-2.5 border-r border-carbon/15">
+                                                <span class="inline-block px-2 py-0.5 bg-cotton border border-carbon/40 font-mono text-[11px] font-bold uppercase text-carbon">
+                                                    {{ comp.get_category_display }}
+                                                </span>
+                                            </td>
+                                            <td class="px-4 py-2.5 font-mono font-bold text-carbon tabular-nums border-r border-carbon/15">{{ comp.weight_percentage }}%</td>
+                                            <td class="px-4 py-2.5 font-mono text-graphite tabular-nums border-r border-carbon/15">{{ comp.item_count }}x</td>
+                                            <td class="px-4 py-2.5 font-mono font-bold text-blueprint tabular-nums border-r border-carbon/15">{{ comp.weight_per_item }}%</td>
+                                            <td class="px-4 py-2 text-right whitespace-nowrap">
+                                                <div class="inline-flex items-center gap-2">
+                                                    <button type="button"
+                                                        data-url="{% url 'brp:edit_component' comp.id %}"
+                                                        data-name="{{ comp.name }}"
+                                                        data-category="{{ comp.category }}"
+                                                        data-weight="{{ comp.weight_percentage }}"
+                                                        data-count="{{ comp.item_count }}"
+                                                        onclick="openEditModal(this)"
+                                                        class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-cotton hover:bg-cadmium text-carbon border border-carbon font-mono text-[11px] font-bold transition-colors">
+                                                        Edit
+                                                    </button>
+                                                    <form action="{% url 'brp:delete_component' comp.id %}" method="POST" class="inline">
+                                                        {% csrf_token %}
+                                                        <button type="submit"
+                                                                class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-vellum hover:bg-vermilion hover:text-white text-vermilion border border-vermilion font-mono text-[11px] font-bold transition-colors">
+                                                            Hapus
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {% empty %}
+                                        <tr>
+                                            <td colspan="6" class="px-4 py-6 text-center font-sans text-xs text-graphite bg-cotton/50">
+                                                Belum ada komponen penilaian. Tambahkan manual atau unggah PDF/teks BRP di bawah.
+                                            </td>
+                                        </tr>
                                     {% endfor %}
-                                </select>
-                                <input type="number" step="0.1" name="weight_percentage" placeholder="Bobot (%)" required class="border rounded px-2.5 py-1.5 text-sm bg-white">
-                                <input type="number" name="item_count" value="1" min="1" placeholder="Jumlah Item" class="border rounded px-2.5 py-1.5 text-sm bg-white">
-                                <button type="submit" class="bg-slate-800 text-white rounded px-3 py-1.5 text-sm font-medium hover:bg-slate-700">Simpan Komponen</button>
-                            </div>
-                        </form>
+                                </tbody>
+                            </table>
+                        </div>
 
-                        <form action="{% url 'brp:parse_upload' course.id %}" method="POST" enctype="multipart/form-data" class="bg-indigo-50/60 p-4 rounded-lg space-y-2">
-                            {% csrf_token %}
-                            <p class="text-xs font-bold uppercase text-indigo-700">Auto-Extract dari PDF / Teks BRP</p>
-                            <input type="file" name="pdf_file" accept=".pdf" class="block w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-indigo-600 file:text-white">
-                            <textarea name="raw_text" rows="2" placeholder="Atau tempel teks bobot BRP di sini (mis. Tugas Pemrograman: 24%, UTS: 30%)" class="w-full border rounded px-2.5 py-1.5 text-xs bg-white"></textarea>
-                            <button type="submit" class="w-full bg-indigo-600 text-white rounded px-3 py-1.5 text-sm font-medium hover:bg-indigo-700">Ekstrak Bobot Otomatis</button>
-                        </form>
+                        <!-- Collapsible Manual Entry & Auto-Extract Drawers (Tier 3 recessed) -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1 items-start">
+                            <details class="bg-cotton border border-carbon/35">
+                                <summary class="list-none cursor-pointer select-none px-4 py-3 flex items-center justify-between gap-2 font-mono text-xs font-bold uppercase text-carbon hover:bg-cadmium transition-colors">
+                                    <span>+ Tambah Komponen Manual</span>
+                                    <span class="atr-chevron text-graphite" aria-hidden="true">▾</span>
+                                </summary>
+                                <form action="{% url 'brp:add_component' course.id %}" method="POST"
+                                      class="p-4 border-t border-carbon/25 space-y-3 bg-cotton">
+                                    {% csrf_token %}
+                                    <div class="grid grid-cols-2 gap-2.5">
+                                        <input type="text" name="name" placeholder="Nama (mis. TP 1-4)" required
+                                               class="col-span-2 rounded-none border-2 border-carbon bg-vellum px-3 py-2 text-sm text-carbon focus:border-blueprint focus:ring-blueprint">
+                                        <select name="category"
+                                                class="col-span-2 sm:col-span-1 rounded-none border-2 border-carbon bg-vellum px-2.5 py-2 text-sm text-carbon focus:border-blueprint focus:ring-blueprint">
+                                            {% for val, label in categories %}
+                                                <option value="{{ val }}">{{ label }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <input type="number" step="0.1" name="weight_percentage" placeholder="Bobot (%)" required
+                                               class="rounded-none border-2 border-carbon bg-vellum px-3 py-2 text-sm font-mono tabular-nums text-carbon focus:border-blueprint focus:ring-blueprint">
+                                        <input type="number" name="item_count" value="1" min="1" placeholder="Jumlah Item"
+                                               class="rounded-none border-2 border-carbon bg-vellum px-3 py-2 text-sm font-mono tabular-nums text-carbon focus:border-blueprint focus:ring-blueprint">
+                                        <button type="submit"
+                                                class="uppercase col-span-2 sm:col-span-1 min-h-[38px] bg-carbon hover:bg-blueprint text-cotton border-2 border-carbon px-3 py-2 font-mono text-xs font-bold tracking-wide transition-colors">
+                                            Simpan Komponen
+                                        </button>
+                                    </div>
+                                </form>
+                            </details>
+
+                            <details class="bg-cotton border border-carbon/35 border-l-4 border-l-blueprint">
+                                <summary class="list-none cursor-pointer select-none px-4 py-3 flex items-center justify-between gap-2 font-mono text-xs font-bold uppercase text-blueprint hover:bg-cadmium hover:text-carbon transition-colors">
+                                    <span>Ekstrak Otomatis dari PDF / Teks BRP</span>
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <span class="px-1.5 py-0.5 bg-blueprint text-white text-[11px] font-bold">OTOMATIS</span>
+                                        <span class="atr-chevron" aria-hidden="true">▾</span>
+                                    </span>
+                                </summary>
+                                <form action="{% url 'brp:parse_upload' course.id %}" method="POST" enctype="multipart/form-data"
+                                      class="p-4 border-t border-carbon/25 space-y-3 blueprint-grid">
+                                    {% csrf_token %}
+                                    <input type="file" name="pdf_file" accept=".pdf" aria-label="Unggah PDF BRP {{ course.code }}"
+                                           class="block w-full border-2 border-carbon bg-vellum px-2 py-1.5 font-mono text-xs text-graphite file:mr-2.5 file:py-1 file:px-2.5 file:rounded-none file:border-2 file:border-carbon file:bg-blueprint file:text-white file:font-mono file:text-[11px] file:font-bold file:uppercase hover:file:bg-carbon file:cursor-pointer">
+                                    <textarea name="raw_text" rows="2"
+                                              placeholder="Atau tempel teks bobot BRP di sini (mis. Tugas Pemrograman (TP 1-4): 24%, UTS: 30%)"
+                                              class="w-full rounded-none border-2 border-carbon bg-vellum px-3 py-2 font-mono text-xs text-carbon focus:border-blueprint focus:ring-blueprint"></textarea>
+                                    <button type="submit"
+                                            class="uppercase w-full min-h-[38px] px-4 py-2 bg-blueprint hover:bg-carbon text-white border-2 border-carbon font-display font-bold text-xs tracking-wide transition-colors">
+                                        Ekstrak &amp; Pratinjau Otomatis
+                                    </button>
+                                </form>
+                            </details>
+                        </div>
                     </div>
-                </div>
+                </article>
             {% empty %}
-                <div class="bg-white p-10 rounded-xl text-center border border-dashed border-slate-300 space-y-2">
-                    <p class="text-slate-600 font-medium">Belum ada mata kuliah terdaftar.</p>
-                    <p class="text-sm text-slate-400">Tambahkan mata kuliah di atas atau klik tombol <strong>⚡ Muat Demo Fasilkom</strong> di pojok kanan atas.</p>
+                <div class="bg-vellum border-2 border-carbon p-10 text-center blueprint-grid space-y-3">
+                    <span class="inline-block px-3 py-1 bg-carbon text-cadmium font-mono text-xs font-bold uppercase tracking-widest">
+                        BELUM ADA MATA KULIAH
+                    </span>
+                    <p class="font-display font-bold uppercase text-xl text-carbon">
+                        Belum ada mata kuliah terdaftar.
+                    </p>
+                    <p class="text-sm text-graphite max-w-xl mx-auto leading-relaxed">
+                        Tambahkan mata kuliah di formulir atas, atau buka tab <strong class="text-carbon">Preset &amp; Backup</strong> untuk memuat preset Fasilkom UI dalam satu klik.
+                    </p>
                 </div>
             {% endfor %}
         </section>
-    </main>
-
-    <!-- Modal Edit Komponen -->
-    <div id="editModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-xl shadow-lg max-w-md w-full p-6 space-y-4">
-            <div class="flex justify-between items-center border-b pb-2">
-                <h3 class="text-lg font-bold">Edit Komponen Penilaian</h3>
-                <button type="button" onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
-            </div>
-            <form id="editForm" method="POST" class="space-y-3">
-                {% csrf_token %}
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Komponen</label>
-                    <input type="text" id="editName" name="name" required class="w-full border rounded-lg px-3 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
-                    <select id="editCategory" name="category" class="w-full border rounded-lg px-3 py-2 text-sm bg-white">
-                        {% for val, label in categories %}
-                            <option value="{{ val }}">{{ label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Bobot Total (%)</label>
-                        <input type="number" step="0.1" id="editWeight" name="weight_percentage" required class="w-full border rounded-lg px-3 py-2 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah Item</label>
-                        <input type="number" min="1" id="editItemCount" name="item_count" required class="w-full border rounded-lg px-3 py-2 text-sm">
-                    </div>
-                </div>
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-lg text-sm border hover:bg-slate-50">Batal</button>
-                    <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700">Simpan Perubahan</button>
-                </div>
-            </form>
-        </div>
     </div>
 
-    <script>
-        function openEditModal(button) {
-            document.getElementById('editForm').action = button.dataset.url;
-            document.getElementById('editName').value = button.dataset.name;
-            document.getElementById('editCategory').value = button.dataset.category;
-            document.getElementById('editWeight').value = button.dataset.weight;
-            document.getElementById('editItemCount').value = button.dataset.count;
+    <!-- ================================================================== -->
+    <!-- TAB 2: SINKRONISASI KALENDER (SCELE .ICS + GOOGLE CALENDAR)        -->
+    <!-- ================================================================== -->
+    <div id="brp-panel-sync"
+         role="tabpanel"
+         aria-labelledby="brp-tab-sync"
+         class="space-y-6 {% if active_tab != 'sync' %}hidden{% endif %}">
 
-            const modal = document.getElementById('editModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+        <!-- SINKRONISASI KALENDER SCELE / EMAS2 (.ICS) (Tier 2 shadowless) -->
+        <section aria-labelledby="scele-sync-heading" class="bg-vellum border-2 border-carbon">
+            <div class="px-5 py-3 bg-carbon text-cotton border-b-2 border-carbon flex flex-wrap justify-between items-center gap-2">
+                <h2 id="scele-sync-heading" class="font-display font-bold uppercase tracking-wider text-sm">
+                    SINKRON KALENDER SCELE / EMAS2 (.ICS)
+                </h2>
+                <span class="px-2.5 py-0.5 bg-cadmium text-carbon font-mono text-xs font-bold uppercase tabular-nums">
+                    {{ tasks|length }} Tugas Terdaftar
+                </span>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <p class="text-xs sm:text-sm text-graphite leading-relaxed">
+                    Tempel URL export kalender SCELE atau unggah file <code class="font-mono text-carbon bg-cotton px-1 py-0.5 border border-carbon">.ics</code> untuk menarik deadline &amp; memetakan bobot BRP secara otomatis.
+                </p>
+
+                <form action="{% url 'brp:sync_scele' %}" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+                    {% csrf_token %}
+                    <input
+                        type="url"
+                        name="ics_url"
+                        aria-label="URL export kalender SCELE"
+                        placeholder="https://scele.cs.ui.ac.id/calendar/export_execute.php?..."
+                        class="rounded-none border-2 border-carbon bg-cotton px-3 py-2 font-mono text-xs sm:text-sm text-carbon md:col-span-6 focus:border-blueprint focus:bg-vellum focus:ring-blueprint"
+                    >
+                    <input
+                        type="file"
+                        name="ics_file"
+                        accept=".ics"
+                        aria-label="Unggah file kalender .ics"
+                        class="rounded-none border-2 border-carbon bg-cotton px-2.5 py-1.5 font-mono text-xs text-graphite md:col-span-4 file:mr-2.5 file:py-1 file:px-2.5 file:rounded-none file:border-2 file:border-carbon file:text-[11px] file:font-mono file:font-bold file:uppercase file:bg-vellum file:text-carbon hover:file:bg-cadmium file:cursor-pointer"
+                    >
+                    <button type="submit"
+                            class="uppercase md:col-span-2 min-h-[40px] px-4 py-2 bg-blueprint hover:bg-carbon text-white border-2 border-carbon font-display font-bold text-xs tracking-wide transition-colors">
+                        Sync SCELE
+                    </button>
+                </form>
+
+                {% if tasks %}
+                    <details class="border border-carbon/35 bg-cotton">
+                        <summary class="list-none cursor-pointer select-none px-4 py-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-bold uppercase text-carbon hover:bg-cadmium transition-colors">
+                            <span>Lihat Pemetaan Bobot BRP ({{ tasks|length }} Tugas)</span>
+                            <span class="inline-flex items-center gap-2 text-blueprint">
+                                <span>BUKA TABEL</span>
+                                <span class="atr-chevron" aria-hidden="true">▾</span>
+                            </span>
+                        </summary>
+                        <div class="overflow-x-auto border-t border-carbon/30">
+                            <table class="w-full text-sm text-left border-collapse">
+                                <thead class="bg-carbon text-cotton font-mono text-[11px] uppercase tracking-wider">
+                                    <tr>
+                                        <th class="px-4 py-2.5 border-r border-cotton/20">Tugas / Event</th>
+                                        <th class="px-4 py-2.5 border-r border-cotton/20">Mata Kuliah</th>
+                                        <th class="px-4 py-2.5 border-r border-cotton/20">Komponen BRP</th>
+                                        <th class="px-4 py-2.5 border-r border-cotton/20">Estimasi Bobot</th>
+                                        <th class="px-4 py-2.5">Deadline (WIB)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-carbon/25 bg-vellum">
+                                    {% for task in tasks %}
+                                        <tr class="hover:bg-cotton/70">
+                                            <td class="px-4 py-2 font-semibold text-carbon border-r border-carbon/15">
+                                                <a href="{% url 'tasks:task_detail' task.pk %}" class="inline-block py-1 hover:text-vermilion underline-offset-2 hover:underline transition-colors">
+                                                    {{ task.title }}
+                                                </a>
+                                            </td>
+                                            <td class="px-4 py-2 border-r border-carbon/15">
+                                                {% if task.course %}
+                                                    <span class="inline-block font-mono text-[11px] font-bold uppercase bg-carbon text-cotton px-2 py-0.5">{{ task.course.code }}</span>
+                                                {% else %}
+                                                    <span class="font-mono text-xs uppercase text-graphite">Belum terpetakan</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="px-4 py-2 font-mono text-xs text-graphite border-r border-carbon/15">
+                                                {% if task.component %}
+                                                    {{ task.component.name }}
+                                                {% else %}
+                                                    -
+                                                {% endif %}
+                                            </td>
+                                            <td class="px-4 py-2 font-mono font-bold text-blueprint tabular-nums border-r border-carbon/15">
+                                                {% if task.estimated_weight > 0 %}
+                                                    {{ task.estimated_weight|floatformat:2 }}%
+                                                {% else %}
+                                                    -
+                                                {% endif %}
+                                            </td>
+                                            <td class="px-4 py-2 font-mono text-xs font-bold text-carbon tabular-nums">
+                                                {{ task.deadline|date:"d M Y, H:i" }}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="px-4 py-2 bg-cotton border-t border-carbon/25 flex justify-end">
+                            <a href="{% url 'tasks:task_list' %}" class="inline-flex items-center min-h-[36px] font-mono text-xs uppercase font-bold text-blueprint hover:text-vermilion underline underline-offset-4">
+                                Kelola Semua di Daftar Tugas →
+                            </a>
+                        </div>
+                    </details>
+                {% endif %}
+            </div>
+        </section>
+
+        <!-- INTEGRASI GOOGLE CALENDAR TWO-WAY SYNC (F1.4) (Tier 2 shadowless) -->
+        <section aria-labelledby="gcal-sync-heading" class="bg-vellum border-2 border-carbon">
+            <div class="px-5 py-3 bg-carbon text-cotton border-b-2 border-carbon flex flex-wrap justify-between items-center gap-3">
+                <h2 id="gcal-sync-heading" class="font-display font-bold uppercase tracking-wider text-sm">
+                    GOOGLE CALENDAR // SINKRON DUA ARAH
+                </h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    {% if gcal_connected %}
+                        {% if gcal_demo_mode %}
+                            <span class="px-2.5 py-0.5 bg-cadmium text-carbon font-mono text-[11px] font-bold uppercase tracking-wide">
+                                ● Terhubung (Mode Demo)
+                            </span>
+                        {% else %}
+                            <span class="px-2.5 py-0.5 bg-blueprint text-white font-mono text-[11px] font-bold uppercase tracking-wide">
+                                ● Terhubung (OAuth Google)
+                            </span>
+                        {% endif %}
+                    {% elif not gcal_oauth_configured %}
+                        <span class="px-2.5 py-0.5 bg-blueprint text-white font-mono text-[11px] font-bold uppercase tracking-wide">
+                            Mode Demo Tersedia
+                        </span>
+                    {% else %}
+                        <span class="px-2.5 py-0.5 bg-cotton text-carbon font-mono text-[11px] font-bold uppercase tracking-wide">
+                            OAuth Siap
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div class="flex flex-wrap justify-between items-center gap-4">
+                    <div class="space-y-1 max-w-2xl">
+                        <p class="text-xs sm:text-sm text-graphite leading-relaxed">
+                            Kirim deadline tugas ke Google Calendar dan tarik pembaruan jadwal secara dua arah (otomatis dipetakan ke BRP).
+                        </p>
+                        {% if gcal_last_synced_at %}
+                            <p class="font-mono text-xs font-bold uppercase text-blueprint tabular-nums">
+                                Terakhir sinkron: {{ gcal_last_synced_at|date:"d M Y, H:i" }} WIB
+                            </p>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        {% if gcal_connected %}
+                            <form action="{% url 'core:gcal_sync' %}" method="POST">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        class="uppercase min-h-[40px] inline-flex items-center px-4 py-2 bg-blueprint hover:bg-carbon text-white border-2 border-carbon font-mono text-xs font-bold tracking-wide transition-colors">
+                                    Sync GCal Sekarang
+                                </button>
+                            </form>
+                            <form action="{% url 'core:gcal_disconnect' %}" method="POST">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        class="uppercase min-h-[40px] inline-flex items-center px-3.5 py-2 bg-cotton hover:bg-vermilion hover:text-white text-vermilion border-2 border-carbon font-mono text-xs font-bold tracking-wide transition-colors">
+                                    Putuskan
+                                </button>
+                            </form>
+                        {% elif gcal_oauth_configured %}
+                            <a href="{% url 'core:gcal_connect' %}"
+                               class="min-h-[40px] inline-flex items-center px-4 py-2 bg-carbon hover:bg-blueprint text-cotton border-2 border-carbon font-mono text-xs font-bold uppercase tracking-wide transition-colors">
+                                Hubungkan Google Calendar
+                            </a>
+                            <a href="{% url 'core:gcal_connect' %}?mode=demo"
+                               class="min-h-[40px] inline-flex items-center px-3.5 py-2 bg-cadmium hover:bg-carbon hover:text-cadmium text-carbon border-2 border-carbon font-mono text-xs font-bold uppercase tracking-wide transition-colors">
+                                Coba Mode Demo
+                            </a>
+                        {% else %}
+                            <a href="{% url 'core:gcal_connect' %}"
+                               class="min-h-[40px] inline-flex items-center px-4 py-2 bg-blueprint hover:bg-carbon text-white border-2 border-carbon font-mono text-xs font-bold uppercase tracking-wide transition-colors">
+                                Hubungkan Google Calendar (Mode Demo)
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if not gcal_oauth_configured %}
+                <div role="status" class="p-4 bg-cotton border border-carbon/30 border-l-4 border-l-cadmium text-xs text-carbon leading-relaxed">
+                    <strong class="font-mono uppercase text-blueprint">Mode Demo Tersedia:</strong>
+                    Sinkronisasi Google Calendar saat ini berjalan dalam <strong>Mode Demo</strong> agar kamu dapat mencoba simulasi sinkronisasi jadwal dua arah secara langsung tanpa perlu menghubungkan akun Google pribadi.
+                </div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- TAB 3: PRESET FASILKOM & BACKUP JSON (Tier 2 shadowless)           -->
+    <!-- ================================================================== -->
+    <div id="brp-panel-presets"
+         role="tabpanel"
+         aria-labelledby="brp-tab-presets"
+         class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start {% if active_tab != 'presets' %}hidden{% endif %}">
+
+        <!-- PRESET FASILKOM -->
+        <section aria-labelledby="preset-heading" class="bg-vellum border-2 border-carbon">
+            <div class="px-5 py-3 bg-carbon text-cotton border-b-2 border-carbon flex items-center justify-between gap-2">
+                <h2 id="preset-heading" class="font-display font-bold uppercase tracking-wider text-sm">
+                    TEMPLATE CEPAT FASILKOM
+                </h2>
+                <span class="font-mono text-[11px] uppercase text-cadmium font-bold">PRESET</span>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="p-4 bg-cotton border border-carbon/30 space-y-3">
+                    <div>
+                        <p class="font-sans font-bold text-sm text-carbon">Muat Demo Fasilkom</p>
+                        <p class="text-xs text-graphite mt-1 leading-relaxed">
+                            Mengisi mata kuliah Fasilkom, bobot BRP lengkap, sekaligus contoh tugas &amp; checkpoint aktif agar kamu bisa langsung mencoba seluruh fitur ATR.
+                        </p>
+                    </div>
+                    <form action="{% url 'brp:load_demo' %}" method="POST">
+                        {% csrf_token %}
+                        <button type="submit"
+                                class="uppercase min-h-[40px] inline-flex items-center px-4 py-2 bg-cadmium hover:bg-carbon hover:text-cadmium text-carbon border-2 border-carbon font-mono text-xs font-bold tracking-wide transition-colors">
+                            Muat Demo Fasilkom
+                        </button>
+                    </form>
+                </div>
+
+                <div class="p-4 bg-cotton border border-carbon/30 space-y-3">
+                    <div>
+                        <p class="font-sans font-bold text-sm text-carbon">Preset Semester 1 Fasilkom UI</p>
+                        <p class="text-xs text-graphite mt-1 leading-relaxed">
+                            Hanya mengisi daftar mata kuliah &amp; komponen bobot BRP standar Semester 1 (DDP 1, Matdis 1, PSD, MPKT) tanpa menambahkan tugas contoh.
+                        </p>
+                    </div>
+                    <form action="{% url 'brp:load_preset' %}" method="POST">
+                        {% csrf_token %}
+                        <button type="submit"
+                                class="uppercase min-h-[40px] inline-flex items-center px-4 py-2 bg-blueprint hover:bg-carbon text-white border-2 border-carbon font-mono text-xs font-bold tracking-wide transition-colors">
+                            Preset Sem 1 Fasilkom
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- BACKUP & PULIHKAN JSON -->
+        <section aria-labelledby="backup-heading" class="bg-vellum border-2 border-carbon">
+            <div class="px-5 py-3 bg-carbon text-cotton border-b-2 border-carbon flex items-center justify-between gap-2">
+                <h2 id="backup-heading" class="font-display font-bold uppercase tracking-wider text-sm">
+                    BACKUP &amp; PULIHKAN (.JSON)
+                </h2>
+                <span class="font-mono text-[11px] uppercase text-cadmium font-bold">CADANGAN</span>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="p-4 bg-cotton border border-carbon/30 space-y-3">
+                    <div>
+                        <p class="font-sans font-bold text-sm text-carbon">Ekspor Struktur BRP</p>
+                        <p class="text-xs text-graphite mt-1 leading-relaxed">
+                            Unduh seluruh daftar mata kuliah dan bobot BRP-mu dalam format <code class="font-mono bg-vellum px-1 border border-carbon">.json</code> untuk cadangan atau dibagikan ke teman sekelas.
+                        </p>
+                    </div>
+                    <a href="{% url 'brp:export_json' %}"
+                       class="min-h-[40px] inline-flex items-center justify-center px-4 py-2 bg-carbon hover:bg-blueprint text-cotton border-2 border-carbon font-mono text-xs font-bold uppercase tracking-wide transition-colors">
+                        Export .JSON
+                    </a>
+                </div>
+
+                <form action="{% url 'brp:import_json' %}" method="POST" enctype="multipart/form-data"
+                      class="p-4 bg-cotton border border-carbon/30 space-y-3">
+                    {% csrf_token %}
+                    <div>
+                        <p class="font-sans font-bold text-sm text-carbon">Impor Struktur BRP</p>
+                        <p class="text-xs text-graphite mt-1 leading-relaxed">
+                            Unggah file <code class="font-mono bg-vellum px-1 border border-carbon">.json</code> hasil ekspor ATR untuk memulihkan mata kuliah &amp; komponen penilaian.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-vellum border-2 border-carbon p-2">
+                        <input type="file" name="json_file" accept=".json" required aria-label="Pilih file JSON BRP"
+                               class="min-w-0 flex-1 text-xs font-mono text-graphite file:mr-2.5 file:py-1.5 file:px-2.5 file:rounded-none file:border-2 file:border-carbon file:text-[11px] file:font-mono file:font-bold file:uppercase file:bg-cotton file:text-carbon hover:file:bg-cadmium file:cursor-pointer">
+                        <button type="submit"
+                                class="uppercase shrink-0 min-h-[38px] px-4 py-2 bg-carbon hover:bg-blueprint text-cadmium hover:text-white font-mono text-xs font-bold tracking-wider border-2 border-carbon transition-colors">
+                            Import .JSON
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </div>
+</div>
+
+<!-- MODAL EDIT KOMPONEN (SHARP CONSTRUCTIVIST DIALOG) -->
+<div id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle"
+     class="fixed inset-0 bg-carbon/80 hidden items-center justify-center p-4 z-50">
+    <div class="bg-vellum border-4 border-carbon hard-offset max-w-md w-full">
+        <div class="px-5 py-3 bg-carbon text-cotton border-b-4 border-vermilion flex justify-between items-center gap-3">
+            <h3 id="editModalTitle" class="font-display font-bold uppercase text-sm tracking-wider">
+                Edit Komponen Penilaian
+            </h3>
+            <button type="button" onclick="closeEditModal()" aria-label="Tutup modal"
+                    class="uppercase min-w-[36px] min-h-[36px] inline-flex items-center justify-center border border-cotton/40 hover:bg-vermilion hover:border-vermilion text-cotton font-mono text-sm font-bold transition-colors">
+                &times;
+            </button>
+        </div>
+        <form id="editForm" method="POST" class="p-6 space-y-4">
+            {% csrf_token %}
+            <div>
+                <label for="editName" class="block font-mono text-xs uppercase font-bold text-graphite mb-1.5">Nama Komponen</label>
+                <input type="text" id="editName" name="name" required
+                       class="w-full rounded-none border-2 border-carbon bg-cotton px-3 py-2 text-sm text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+            </div>
+            <div>
+                <label for="editCategory" class="block font-mono text-xs uppercase font-bold text-graphite mb-1.5">Kategori</label>
+                <select id="editCategory" name="category"
+                        class="w-full rounded-none border-2 border-carbon bg-cotton px-3 py-2 text-sm text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                    {% for val, label in categories %}
+                        <option value="{{ val }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label for="editWeight" class="block font-mono text-xs uppercase font-bold text-graphite mb-1.5">Bobot Total (%)</label>
+                    <input type="number" step="0.1" id="editWeight" name="weight_percentage" required
+                           class="w-full rounded-none border-2 border-carbon bg-cotton px-3 py-2 text-sm font-mono tabular-nums text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                </div>
+                <div>
+                    <label for="editItemCount" class="block font-mono text-xs uppercase font-bold text-graphite mb-1.5">Jumlah Item</label>
+                    <input type="number" min="1" id="editItemCount" name="item_count" required
+                           class="w-full rounded-none border-2 border-carbon bg-cotton px-3 py-2 text-sm font-mono tabular-nums text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2.5 pt-3 border-t border-carbon/25">
+                <button type="button" onclick="closeEditModal()"
+                        class="uppercase min-h-[38px] inline-flex items-center px-4 py-2 bg-cotton hover:bg-carbon hover:text-cotton text-carbon border-2 border-carbon font-mono text-xs font-bold transition-colors">
+                    Batal
+                </button>
+                <button type="submit"
+                        class="uppercase min-h-[38px] inline-flex items-center px-5 py-2 bg-vermilion hover:bg-carbon text-white border-2 border-carbon hard-offset-sm font-display font-bold text-xs tracking-wide transition-colors">
+                    Simpan Perubahan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if brp_preview %}
+<template id="preview-row-template">
+    <tr class="preview-row block md:table-row p-4 md:p-0 space-y-3 md:space-y-0 hover:bg-cotton/70" data-row-idx="__IDX__">
+        <td class="flex items-center justify-between md:table-cell md:px-3 md:py-2.5 md:text-center md:border-r md:border-carbon/20">
+            <input type="hidden" name="row_index" value="__IDX__">
+            <label class="inline-flex items-center gap-2 font-mono text-[11px] uppercase font-bold text-carbon md:justify-center">
+                <input type="checkbox" name="selected" value="__IDX__" checked
+                       aria-label="Pilih komponen baru"
+                       class="preview-select h-4 w-4 rounded-none border-2 border-carbon text-blueprint accent-blueprint focus:ring-blueprint">
+                <span class="md:hidden">Pilih Komponen Baru</span>
+            </label>
+            <span class="md:hidden font-mono text-xs font-bold text-blueprint tabular-nums preview-per-item-mobile">10%</span>
+        </td>
+        <td class="block md:table-cell md:px-3 md:py-2.5 md:border-r md:border-carbon/20">
+            <span class="block md:hidden font-mono text-[11px] uppercase font-bold text-graphite mb-1">Nama Komponen</span>
+            <input type="text" name="name___IDX__" value="" placeholder="Nama komponen" required
+                   class="w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-2 text-sm text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+        </td>
+        <td class="block md:table-cell md:px-3 md:py-2.5 md:border-r md:border-carbon/20">
+            <span class="block md:hidden font-mono text-[11px] uppercase font-bold text-graphite mb-1">Kategori</span>
+            <select name="category___IDX__"
+                    class="w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-2 text-sm text-carbon focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+                {% for val, label in categories %}
+                    <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td class="block md:table-cell md:px-3 md:py-2.5 md:border-r md:border-carbon/20">
+            <span class="block md:hidden font-mono text-[11px] uppercase font-bold text-graphite mb-1">Bobot (%)</span>
+            <input type="number" step="0.1" min="0.1" max="100" name="weight___IDX__" value="10" required
+                   class="preview-weight w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-2 font-mono text-sm text-carbon tabular-nums focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+        </td>
+        <td class="block md:table-cell md:px-3 md:py-2.5 md:border-r md:border-carbon/20">
+            <span class="block md:hidden font-mono text-[11px] uppercase font-bold text-graphite mb-1">Jumlah Item</span>
+            <input type="number" min="1" max="50" name="item_count___IDX__" value="1" required
+                   class="preview-count w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-2 font-mono text-sm text-carbon tabular-nums focus:border-blueprint focus:bg-vellum focus:ring-blueprint">
+        </td>
+        <td class="flex items-center justify-between md:table-cell md:px-3 md:py-2.5 font-mono font-bold text-blueprint text-xs sm:text-sm tabular-nums md:border-r md:border-carbon/20">
+            <span class="md:hidden text-[11px] uppercase text-graphite">Bobot / Item</span>
+            <span class="preview-per-item">10%</span>
+        </td>
+        <td class="block md:table-cell md:px-3 md:py-2.5 text-right">
+            <button type="button" onclick="removePreviewRow(this)"
+                    class="uppercase w-full md:w-auto min-h-[36px] inline-flex items-center justify-center px-3 py-1.5 border border-vermilion text-vermilion hover:bg-vermilion hover:text-white font-mono text-xs font-bold transition-colors">
+                Hapus
+            </button>
+        </td>
+    </tr>
+</template>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function openEditModal(button) {
+        document.getElementById('editForm').action = button.dataset.url;
+        document.getElementById('editName').value = button.dataset.name;
+        document.getElementById('editCategory').value = button.dataset.category;
+        document.getElementById('editWeight').value = button.dataset.weight;
+        document.getElementById('editItemCount').value = button.dataset.count;
+
+        const modal = document.getElementById('editModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+        const modal = document.getElementById('editModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    // 3-Tab Switcher for BRP Workspace
+    (function () {
+        const tabBtns = Array.prototype.slice.call(document.querySelectorAll('[data-brp-tab]'));
+        if (!tabBtns.length) return;
+
+        function activateBrpTab(targetKey, pushUrl) {
+            tabBtns.forEach(function (btn) {
+                const key = btn.getAttribute('data-brp-tab');
+                const active = key === targetKey;
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                btn.classList.toggle('bg-carbon', active);
+                btn.classList.toggle('text-cadmium', active);
+                btn.classList.toggle('border-carbon', active);
+                btn.classList.toggle('bg-cotton', !active);
+                btn.classList.toggle('text-carbon', !active);
+                btn.classList.toggle('border-carbon/30', !active);
+                btn.classList.toggle('hover:border-carbon', !active);
+                btn.classList.toggle('hover:bg-cadmium', !active);
+
+                const badge = btn.querySelector('.tabular-nums');
+                if (badge) {
+                    badge.classList.toggle('bg-cadmium', active);
+                    badge.classList.toggle('text-carbon', active);
+                    badge.classList.toggle('bg-carbon', !active);
+                    badge.classList.toggle('text-cotton', !active);
+                }
+
+                const panel = document.getElementById('brp-panel-' + key);
+                if (panel) {
+                    panel.classList.toggle('hidden', !active);
+                }
+            });
+
+            if (pushUrl && window.history && typeof window.history.replaceState === 'function') {
+                const url = new URL(window.location.href);
+                if (targetKey === 'courses') {
+                    url.searchParams.delete('tab');
+                } else {
+                    url.searchParams.set('tab', targetKey);
+                }
+                window.history.replaceState({}, '', url.toString());
+            }
         }
 
-        function closeEditModal() {
-            const modal = document.getElementById('editModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+        tabBtns.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                activateBrpTab(btn.getAttribute('data-brp-tab'), true);
+            });
+        });
+    })();
+
+    (function () {
+        const modal = document.getElementById('editModal');
+        if (modal) {
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal) closeEditModal();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+                    closeEditModal();
+                }
+            });
         }
-    </script>
-</body>
-</html>
+    })();
+
+    // Live calculation for BRP Auto-Extract Preview Table
+    (function () {
+        const panel = document.getElementById('brp-preview-panel');
+        if (!panel) return;
+
+        const tbody = document.getElementById('preview-rows-body');
+        const badge = document.getElementById('preview-total-badge');
+        const saveBtn = document.getElementById('confirm-brp-save-btn');
+        const addBtn = document.getElementById('add-preview-row-btn');
+        const rowTemplate = document.getElementById('preview-row-template');
+        const existingWeight = parseFloat(panel.dataset.existingWeight || '0') || 0;
+        const maxWeight = parseFloat(panel.dataset.maxWeight || '115') || 115;
+        let nextRowIdx = tbody ? tbody.querySelectorAll('.preview-row').length : 0;
+
+        function getSaveMode() {
+            const checked = panel.querySelector('input[name="save_mode"]:checked');
+            if (checked) return checked.value;
+            const hidden = panel.querySelector('input[type="hidden"][name="save_mode"]');
+            return hidden ? hidden.value : 'replace';
+        }
+
+        function recalcPreview() {
+            if (!tbody || !badge) return;
+            let selectedTotal = 0;
+            let selectedCount = 0;
+
+            tbody.querySelectorAll('.preview-row').forEach(function (row) {
+                const cb = row.querySelector('.preview-select');
+                const wInput = row.querySelector('.preview-weight');
+                const cInput = row.querySelector('.preview-count');
+                const perItemEl = row.querySelector('.preview-per-item');
+                const perItemMobEl = row.querySelector('.preview-per-item-mobile');
+
+                const w = parseFloat(wInput ? wInput.value : '0') || 0;
+                const c = Math.max(1, parseInt(cInput ? cInput.value : '1', 10) || 1);
+                const perItemText = (w / c).toFixed(2).replace(/\.00$/, '') + '%';
+                if (perItemEl) perItemEl.textContent = perItemText;
+                if (perItemMobEl) perItemMobEl.textContent = perItemText + ' / item';
+                const isSelected = cb && cb.checked;
+                row.classList.toggle('opacity-50', !isSelected);
+                if (isSelected) {
+                    selectedTotal += w;
+                    selectedCount += 1;
+                }
+            });
+
+            const mode = getSaveMode();
+            const projected = mode === 'append' ? existingWeight + selectedTotal : selectedTotal;
+            const rounded = Math.round(projected * 10) / 10;
+
+            badge.className = 'px-3.5 py-2 font-mono text-xs font-bold uppercase border-2 border-carbon hard-offset-sm tabular-nums ';
+            if (selectedCount === 0) {
+                badge.className += 'bg-cadmium text-carbon';
+                badge.textContent = 'Belum ada komponen dipilih';
+            } else if (rounded > maxWeight + 0.01) {
+                badge.className += 'bg-vermilion text-white';
+                badge.textContent = 'Total: ' + rounded.toFixed(1) + '% (Melebihi batas ' + maxWeight + '%)';
+            } else if (Math.abs(rounded - 100) < 0.05) {
+                badge.className += 'bg-blueprint text-white';
+                badge.textContent = 'Total: ' + rounded.toFixed(1) + '% / 100% (Pas)';
+            } else if (rounded > 100) {
+                badge.className += 'bg-vellum text-blueprint';
+                badge.textContent = 'Total: ' + rounded.toFixed(1) + '% (Termasuk bonus ' + (rounded - 100).toFixed(1) + '%)';
+            } else {
+                badge.className += 'bg-cadmium text-carbon';
+                badge.textContent = 'Total: ' + rounded.toFixed(1) + '% / 100%';
+            }
+
+            if (saveBtn) {
+                saveBtn.disabled = selectedCount === 0 || rounded > maxWeight + 0.01;
+                saveBtn.classList.toggle('opacity-50', saveBtn.disabled);
+                saveBtn.classList.toggle('cursor-not-allowed', saveBtn.disabled);
+            }
+        }
+
+        window.removePreviewRow = function (btn) {
+            const row = btn.closest('.preview-row');
+            if (row) row.remove();
+            recalcPreview();
+        };
+
+        if (addBtn && rowTemplate && tbody) {
+            addBtn.addEventListener('click', function () {
+                const idx = nextRowIdx++;
+                const html = rowTemplate.innerHTML.replaceAll('__IDX__', String(idx));
+                tbody.insertAdjacentHTML('beforeend', html);
+                recalcPreview();
+            });
+        }
+
+        panel.addEventListener('input', recalcPreview);
+        panel.addEventListener('change', recalcPreview);
+        recalcPreview();
+
+        window.requestAnimationFrame(function () {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    })();
+</script>
+{% endblock %}

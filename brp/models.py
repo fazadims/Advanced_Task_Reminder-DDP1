@@ -4,6 +4,9 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 from django.core.exceptions import ValidationError
 
 
+MAX_TOTAL_WEIGHT = 115.0
+
+
 class Course(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="courses")
     code = models.CharField(max_length=20, help_text="Contoh: CSGE601020")
@@ -21,11 +24,15 @@ class Course(models.Model):
 
     @property
     def total_weight(self) -> float:
-        return sum(comp.weight_percentage for comp in self.components.all())
+        return round(sum(comp.weight_percentage for comp in self.components.all()), 2)
 
     @property
     def is_weight_valid(self) -> bool:
         return abs(self.total_weight - 100.0) < 0.01
+
+    @property
+    def has_bonus_weight(self) -> bool:
+        return 100.01 <= self.total_weight <= MAX_TOTAL_WEIGHT + 0.01
 
 
 class GradingComponent(models.Model):
@@ -67,7 +74,8 @@ class GradingComponent(models.Model):
         existing_total = sum(
             c.weight_percentage for c in self.course.components.exclude(pk=self.pk)
         )
-        if existing_total + self.weight_percentage > 100.01:
+        if existing_total + self.weight_percentage > MAX_TOTAL_WEIGHT + 0.01:
             raise ValidationError(
-                f"Total bobot melebihi 100% (saat ini sudah {existing_total}%)."
+                f"Total bobot melebihi batas maksimal {int(MAX_TOTAL_WEIGHT)}% termasuk bonus "
+                f"(saat ini sudah {existing_total:.1f}%)."
             )

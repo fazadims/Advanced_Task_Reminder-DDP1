@@ -1,0 +1,176 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}ATR // Pengingat Tugas Cerdas{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23121316'/%3E%3Cpolygon points='12,0 32,0 32,20' fill='%23C42B14'/%3E%3Crect x='4' y='18' width='12' height='10' fill='%23F2B705'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cotton: '#F5F1E8',
+            vellum: '#FCFBF7',
+            carbon: '#121316',
+            graphite: '#474A52',
+            vermilion: '#C42B14',
+            blueprint: '#0F4C81',
+            cadmium: '#F2B705',
+            parchment: '#F5F1E8',
+            ivory: '#FCFBF7',
+            ink: '#121316',
+            redwedge: '#C42B14',
+            ochre: '#F2B705',
+            cobalt: '#0F4C81',
+          },
+          fontFamily: {
+            display: ['"Syne"', '"Inter"', 'system-ui', 'sans-serif'],
+            sans: ['"Inter"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+            mono: ['"Space Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <link rel="stylesheet" href="{% static 'css/atr.css' %}">
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="bg-cotton text-carbon font-sans min-h-screen antialiased selection:bg-vermilion selection:text-white flex flex-col">
+  <div id="htmx-top-bar" aria-hidden="true"></div>
+
+  <!-- CONSTRUCTIVIST PRESS MASTHEAD (Overridable by Focus Mode) -->
+  {% block site_header %}
+  <header class="sticky top-0 z-30 bg-carbon text-cotton border-b-4 border-vermilion">
+    <nav aria-label="Navigasi utama" class="max-w-[1320px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-4 lg:gap-6 min-w-0 flex-1">
+        <a href="{% url 'analytics:dashboard' %}" class="inline-flex items-center shrink-0 group min-h-[40px]" aria-label="ATR Beranda">
+          <span class="px-3 py-1.5 bg-vermilion group-hover:bg-cadmium group-hover:text-carbon text-white font-display font-extrabold text-sm sm:text-base tracking-tight uppercase transition-colors">
+            ATR // 01
+          </span>
+        </a>
+
+        {% if user.is_authenticated %}
+        {% with app_name=request.resolver_match.app_name %}
+        <div class="hidden lg:flex items-center gap-2 font-mono text-xs uppercase tracking-wider">
+          <a href="{% url 'analytics:dashboard' %}"
+             class="whitespace-nowrap inline-flex items-center min-h-[40px] px-3 transition-colors {% if app_name == 'analytics' %}text-cadmium font-bold border-b-2 border-cadmium{% else %}text-cotton hover:text-cadmium{% endif %}"
+             {% if app_name == 'analytics' %}aria-current="page"{% endif %}>Hari Ini</a>
+          <a href="{% url 'tasks:task_list' %}"
+             class="whitespace-nowrap inline-flex items-center min-h-[40px] px-3 transition-colors {% if app_name == 'tasks' %}text-cadmium font-bold border-b-2 border-cadmium{% else %}text-cotton hover:text-cadmium{% endif %}"
+             {% if app_name == 'tasks' %}aria-current="page"{% endif %}>Tugas</a>
+          <a href="{% url 'brp:dashboard' %}"
+             class="whitespace-nowrap inline-flex items-center min-h-[40px] px-3 transition-colors {% if app_name == 'brp' %}text-cadmium font-bold border-b-2 border-cadmium{% else %}text-cotton hover:text-cadmium{% endif %}"
+             {% if app_name == 'brp' %}aria-current="page"{% endif %}>Matkul &amp; BRP</a>
+          <a href="{% url 'alerts:inbox' %}"
+             class="whitespace-nowrap inline-flex items-center min-h-[40px] px-3 transition-colors {% if app_name == 'alerts' %}text-cadmium font-bold border-b-2 border-cadmium{% else %}text-cotton hover:text-cadmium{% endif %}"
+             {% if app_name == 'alerts' %}aria-current="page"{% endif %}>
+            <span>Pengingat</span>
+            <span id="nav-alert-badge" data-nav-alert-badge class="{% if not nav_active_alert_count %}hidden {% endif %}ml-1.5 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 bg-cadmium text-carbon text-[11px] font-bold">{% if nav_active_alert_count > 99 %}99+{% else %}{{ nav_active_alert_count|default:0 }}{% endif %}</span>
+          </a>
+        </div>
+        {% endwith %}
+        {% endif %}
+      </div>
+
+      <div class="flex items-center gap-2 font-mono text-xs uppercase tracking-wider shrink-0">
+        {% if user.is_authenticated %}
+          <a href="{% url 'tasks:task_create' %}"
+             class="inline-flex items-center justify-center gap-1 min-h-[38px] px-3 sm:px-3.5 bg-vermilion text-white font-bold hover:bg-cadmium hover:text-carbon transition-colors whitespace-nowrap">
+            <span>+ Tugas</span>
+          </a>
+
+          <details class="relative">
+            <summary class="list-none cursor-pointer select-none inline-flex items-center gap-1.5 min-h-[38px] px-2.5 sm:px-3 border border-cotton/40 hover:bg-cotton hover:text-carbon text-cotton text-xs font-bold transition-colors"
+                     aria-label="Menu akun {{ user.username }}">
+              <span class="w-2 h-2 bg-cadmium shrink-0" aria-hidden="true"></span>
+              <span class="hidden sm:inline max-w-[8rem] truncate">{{ user.username }}</span>
+              <span class="sm:hidden">Akun</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div class="absolute right-0 mt-2 w-52 bg-vellum text-carbon border-2 border-carbon hard-offset-sm z-40 divide-y divide-carbon/20 font-mono text-xs uppercase font-bold">
+              <div class="px-3.5 py-2.5 bg-cotton text-graphite text-[11px] truncate" title="{{ user.username }}">
+                Masuk sebagai <strong class="text-carbon block truncate mt-0.5">{{ user.username }}</strong>
+              </div>
+              <a href="{% url 'alerts:inbox' %}" class="block px-3.5 py-3 hover:bg-cadmium transition-colors">
+                Pengingat &amp; Notifikasi
+              </a>
+              <a href="{% url 'alerts:telegram_connect' %}" class="block px-3.5 py-3 hover:bg-cadmium transition-colors">
+                Integrasi Telegram
+              </a>
+              <form method="post" action="{% url 'logout' %}" class="block">
+                {% csrf_token %}
+                <button type="submit" class="w-full text-left uppercase px-3.5 py-3 text-vermilion hover:bg-vermilion hover:text-white transition-colors">
+                  Keluar
+                </button>
+              </form>
+            </div>
+          </details>
+        {% else %}
+          {% with url_name=request.resolver_match.url_name %}
+          <a href="{% url 'login' %}" {% if url_name == 'login' %}aria-current="page"{% endif %} class="inline-flex items-center min-h-[38px] px-3.5 border border-cotton/40 font-bold transition-colors {% if url_name == 'login' %}text-cadmium border-cadmium{% else %}text-cotton hover:bg-cotton hover:text-carbon{% endif %}">Masuk</a>
+          <a href="{% url 'register' %}" {% if url_name == 'register' %}aria-current="page"{% endif %} class="inline-flex items-center min-h-[38px] px-3.5 font-bold transition-colors {% if url_name == 'register' %}border border-cadmium text-cadmium{% else %}bg-vermilion hover:bg-cadmium hover:text-carbon text-white{% endif %}">Daftar</a>
+          {% endwith %}
+        {% endif %}
+      </div>
+    </nav>
+
+    {% if user.is_authenticated %}
+    {% with app_name=request.resolver_match.app_name %}
+    <nav aria-label="Navigasi seluler" class="lg:hidden border-t border-cotton/20 bg-carbon">
+      <div class="grid grid-cols-4 font-mono text-[11px] uppercase tracking-wide text-center">
+        <a href="{% url 'analytics:dashboard' %}"
+           class="min-h-[44px] flex items-center justify-center px-1 transition-colors {% if app_name == 'analytics' %}text-cadmium font-bold border-b-2 border-cadmium bg-cotton/10{% else %}text-cotton/90 hover:text-cadmium{% endif %}"
+           {% if app_name == 'analytics' %}aria-current="page"{% endif %}>Hari Ini</a>
+        <a href="{% url 'tasks:task_list' %}"
+           class="min-h-[44px] flex items-center justify-center px-1 transition-colors {% if app_name == 'tasks' %}text-cadmium font-bold border-b-2 border-cadmium bg-cotton/10{% else %}text-cotton/90 hover:text-cadmium{% endif %}"
+           {% if app_name == 'tasks' %}aria-current="page"{% endif %}>Tugas</a>
+        <a href="{% url 'brp:dashboard' %}"
+           class="min-h-[44px] flex items-center justify-center px-1 transition-colors {% if app_name == 'brp' %}text-cadmium font-bold border-b-2 border-cadmium bg-cotton/10{% else %}text-cotton/90 hover:text-cadmium{% endif %}"
+           {% if app_name == 'brp' %}aria-current="page"{% endif %}>Matkul</a>
+        <a href="{% url 'alerts:inbox' %}"
+           class="min-h-[44px] flex items-center justify-center gap-1 px-1 transition-colors {% if app_name == 'alerts' %}text-cadmium font-bold border-b-2 border-cadmium bg-cotton/10{% else %}text-cotton/90 hover:text-cadmium{% endif %}"
+           {% if app_name == 'alerts' %}aria-current="page"{% endif %}>
+          <span>Pengingat</span>
+          <span id="nav-alert-badge-mobile" data-nav-alert-badge class="{% if not nav_active_alert_count %}hidden {% endif %}inline-flex items-center justify-center min-w-[1.2rem] h-4 px-1 bg-cadmium text-carbon text-[11px] font-bold">{% if nav_active_alert_count > 99 %}99+{% else %}{{ nav_active_alert_count|default:0 }}{% endif %}</span>
+        </a>
+      </div>
+    </nav>
+    {% endwith %}
+    {% endif %}
+  </header>
+  {% endblock %}
+
+  <main class="flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 py-6">
+    {% if messages %}
+      <div class="space-y-3 mb-6">
+        {% for message in messages %}
+          <div data-flash-item
+               data-flash-auto-dismiss="{% if 'error' in message.tags or 'warning' in message.tags %}false{% else %}true{% endif %}"
+               role="{% if 'error' in message.tags or 'warning' in message.tags %}alert{% else %}status{% endif %}"
+               class="flex items-center justify-between gap-3 px-4 py-3 text-sm border-2 border-carbon hard-offset-sm {% if 'error' in message.tags %}bg-vermilion text-white{% elif 'success' in message.tags %}bg-vellum border-l-8 border-l-blueprint text-carbon{% elif 'warning' in message.tags %}bg-cadmium text-carbon{% else %}bg-vellum border-l-8 border-l-carbon text-carbon{% endif %}">
+            <span class="flex-1 leading-relaxed font-semibold">{{ message }}</span>
+            <button type="button" data-dismiss-flash aria-label="Tutup pesan"
+                    class="uppercase shrink-0 min-w-[36px] min-h-[36px] inline-flex items-center justify-center font-mono text-sm font-bold border border-current hover:bg-carbon hover:text-cotton">×</button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <div id="ux-toast-container" aria-live="polite" class="fixed top-20 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] space-y-2 pointer-events-none"></div>
+  <script src="{% static 'js/ux.js' %}" defer></script>
+
+  {% if user.is_authenticated %}
+    <div id="alert-toast-container" aria-live="polite" data-poll-url="{% url 'alerts:poll' %}" class="fixed bottom-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] space-y-2"></div>
+    <script src="{% static 'js/notifications.js' %}" defer></script>
+  {% endif %}
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

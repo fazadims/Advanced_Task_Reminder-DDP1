@@ -1,0 +1,302 @@
+{% load task_ux %}
+<div id="inbox-sections" class="bg-vellum border-2 border-carbon">
+  <!-- UNIFIED TABBED QUEUE HEADER -->
+  <div class="bg-cotton border-b-2 border-carbon flex flex-wrap items-stretch justify-between">
+    <div role="tablist" aria-label="Kategori kotak pengingat" class="flex flex-wrap items-stretch font-mono text-xs uppercase font-bold">
+      <button type="button"
+              id="inbox-tab-active"
+              role="tab"
+              data-inbox-tab="active"
+              aria-selected="true"
+              aria-controls="inbox-panel-active"
+              class="uppercase min-h-[44px] inline-flex items-center gap-2 px-4 py-3 border-r-2 border-carbon bg-carbon text-cadmium transition-colors">
+        <span>Aktif</span>
+        <span class="px-2 py-0.5 text-[11px] atr-tabular {% if active_reminders %}bg-vermilion text-white{% else %}bg-cotton text-carbon{% endif %}">
+          {{ active_reminders|length }}
+        </span>
+      </button>
+
+      <button type="button"
+              id="inbox-tab-snoozed"
+              role="tab"
+              data-inbox-tab="snoozed"
+              aria-selected="false"
+              aria-controls="inbox-panel-snoozed"
+              class="uppercase min-h-[44px] inline-flex items-center gap-2 px-4 py-3 border-r-2 border-carbon bg-cotton text-carbon hover:bg-cadmium transition-colors">
+        <span>Ditunda</span>
+        <span class="px-2 py-0.5 text-[11px] atr-tabular {% if snoozed_reminders %}bg-blueprint text-white{% else %}bg-vellum text-carbon border border-carbon{% endif %}">
+          {{ snoozed_reminders|length }}
+        </span>
+      </button>
+
+      <button type="button"
+              id="inbox-tab-closed"
+              role="tab"
+              data-inbox-tab="closed"
+              aria-selected="false"
+              aria-controls="inbox-panel-closed"
+              class="uppercase min-h-[44px] inline-flex items-center gap-2 px-4 py-3 border-r-2 border-carbon bg-cotton text-carbon hover:bg-cadmium transition-colors">
+        <span>Riwayat</span>
+        <span class="px-2 py-0.5 text-[11px] atr-tabular bg-vellum text-carbon border border-carbon">
+          {{ closed_reminders|length }}
+        </span>
+      </button>
+    </div>
+
+    <!-- Collapsible Escalation Legend (keeps empty queue uncluttered) -->
+    <details {% if active_reminders %}open{% endif %} class="w-full lg:w-auto border-t-2 lg:border-t-0 lg:border-l-2 border-carbon bg-vellum">
+      <summary class="list-none cursor-pointer select-none px-4 py-3 font-mono text-[11px] uppercase font-bold text-graphite hover:text-carbon flex items-center justify-between gap-2">
+        <span>Tahap Pengingat L1–L3</span>
+        <span class="atr-chevron" aria-hidden="true">▾</span>
+      </summary>
+      <div class="px-4 py-2.5 bg-cotton border-t border-carbon/25 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase font-bold text-carbon">
+        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 bg-vellum border border-carbon/40">
+          <span class="w-2.5 h-2.5 bg-blueprint border border-carbon inline-block" aria-hidden="true"></span>
+          <span>L1 Ringan · H-3 hari</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 bg-vellum border border-carbon/40">
+          <span class="w-2.5 h-2.5 bg-cadmium border border-carbon inline-block" aria-hidden="true"></span>
+          <span>L2 Mendesak · H-1 hari</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 bg-vellum border border-carbon/40">
+          <span class="w-2.5 h-2.5 bg-vermilion border border-carbon inline-block" aria-hidden="true"></span>
+          <span>L3 Kritis · H-3 jam / Anti-Tunda</span>
+        </span>
+      </div>
+    </details>
+  </div>
+
+  <!-- TAB PANEL 1: ACTIVE & DUE REMINDERS -->
+  <section id="inbox-panel-active" role="tabpanel" aria-labelledby="inbox-tab-active" class="p-5 sm:p-6">
+    {% if active_reminders %}
+      <div class="space-y-4">
+        {% for r in active_reminders %}
+          <article id="reminder-{{ r.pk }}"
+                   class="border border-carbon/35 border-l-4 p-4 sm:p-5 transition-colors {% if r.escalation_level == 3 %}border-l-vermilion bg-[#FDECE8]{% elif r.escalation_level == 2 %}border-l-cadmium bg-cadmium/15{% else %}border-l-blueprint bg-cotton/40{% endif %}">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="space-y-2 min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase font-bold">
+                  <span class="inline-flex items-center px-2 py-0.5 {% if r.escalation_level == 3 %}bg-vermilion text-white{% elif r.escalation_level == 2 %}bg-cadmium text-carbon border border-carbon{% else %}bg-blueprint text-white{% endif %}">
+                    L{{ r.escalation_level }} · {{ r.escalation_level|reminder_escalation_label }}
+                  </span>
+                  <span class="px-2 py-0.5 bg-carbon text-cotton">
+                    {{ r.status|reminder_status_label }}
+                  </span>
+                  {% with sched=r.scheduled_for|relative_deadline %}
+                    <span class="px-2 py-0.5 border border-carbon {{ sched.badge_class }}">
+                      {{ sched.text }}
+                    </span>
+                  {% endwith %}
+                  <span class="text-graphite atr-tabular">
+                    {{ r.scheduled_for|date:"d M Y, H:i" }}
+                  </span>
+                  {% if r.snooze_count %}
+                    <span class="px-2 py-0.5 bg-cadmium text-carbon border border-carbon">
+                      Ditunda {{ r.snooze_count }}x
+                    </span>
+                  {% endif %}
+                </div>
+
+                <p class="text-base font-bold text-carbon leading-snug">
+                  {{ r.task.title }}{% if r.checkpoint %} <span class="text-vermilion font-mono font-bold" aria-hidden="true">//</span> <span class="font-semibold text-graphite">{{ r.checkpoint.title }}</span>{% endif %}
+                </p>
+
+                {% if r.message %}
+                  <p class="text-xs sm:text-sm text-graphite leading-relaxed bg-cotton/70 border-l-2 border-carbon pl-3 py-1.5">{{ r.message }}</p>
+                {% endif %}
+              </div>
+
+              <a href="{% url 'tasks:task_detail' r.task.pk %}"
+                 class="min-h-[36px] inline-flex items-center px-3 py-1.5 bg-cotton border-2 border-carbon hover:bg-cadmium font-mono text-xs uppercase font-bold text-carbon shrink-0 transition-colors">
+                Buka Tugas →
+              </a>
+            </div>
+
+            <fieldset class="reminder-actions border-0 p-0 m-0 flex flex-wrap items-center gap-2 mt-4 pt-3.5 border-t border-carbon/25 font-mono text-xs uppercase font-bold">
+              {% if r.channel != "DIGEST" %}
+                {% if r.snooze_count >= 3 %}
+                  <button type="button" disabled
+                          class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-cotton border-2 border-carbon/40 text-graphite opacity-55 cursor-not-allowed">
+                    Tunda 15m
+                  </button>
+                  <button type="button" disabled
+                          class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-cotton border-2 border-carbon/40 text-graphite opacity-55 cursor-not-allowed">
+                    Tunda 1j
+                  </button>
+                  <button type="button" disabled
+                          class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-cotton border-2 border-carbon/40 text-graphite opacity-55 cursor-not-allowed">
+                    Tunda 3j
+                  </button>
+                  <span class="inline-flex items-center px-2.5 py-1 bg-vermilion text-white text-[11px] font-bold">
+                    Batas tunda (3/3) tercapai
+                  </span>
+                {% else %}
+                  <button type="button"
+                          hx-post="{% url 'alerts:snooze' r.pk %}"
+                          hx-vals='{"minutes": 15}'
+                          hx-target="#inbox-sections"
+                          hx-swap="outerHTML"
+                          hx-disabled-elt="closest fieldset"
+                          class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-cotton border-2 border-carbon hover:bg-cadmium text-carbon disabled:opacity-50 transition-colors">
+                    Tunda 15m
+                  </button>
+                  <button type="button"
+                          hx-post="{% url 'alerts:snooze' r.pk %}"
+                          hx-vals='{"minutes": 60}'
+                          hx-target="#inbox-sections"
+                          hx-swap="outerHTML"
+                          hx-disabled-elt="closest fieldset"
+                          class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-cotton border-2 border-carbon hover:bg-cadmium text-carbon disabled:opacity-50 transition-colors">
+                    Tunda 1j
+                  </button>
+                  <button type="button"
+                          hx-post="{% url 'alerts:snooze' r.pk %}"
+                          hx-vals='{"minutes": 180}'
+                          hx-target="#inbox-sections"
+                          hx-swap="outerHTML"
+                          hx-disabled-elt="closest fieldset"
+                          class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-cotton border-2 border-carbon hover:bg-cadmium text-carbon disabled:opacity-50 transition-colors">
+                    Tunda 3j
+                  </button>
+                {% endif %}
+                <button type="button"
+                        hx-post="{% url 'alerts:done' r.pk %}"
+                        hx-target="#inbox-sections"
+                        hx-swap="outerHTML"
+                        hx-disabled-elt="closest fieldset"
+                        class="uppercase min-h-[36px] inline-flex items-center px-3.5 py-1.5 bg-blueprint hover:bg-carbon text-white border-2 border-carbon disabled:opacity-50 transition-colors">
+                  Selesai
+                </button>
+              {% endif %}
+              <button type="button"
+                      hx-post="{% url 'alerts:dismiss' r.pk %}"
+                      hx-target="#inbox-sections"
+                      hx-swap="outerHTML"
+                      hx-disabled-elt="closest fieldset"
+                      class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-vellum border-2 border-carbon hover:bg-vermilion hover:text-white text-carbon disabled:opacity-50 transition-colors">
+                Tutup
+              </button>
+            </fieldset>
+            <div id="reminder-error-{{ r.pk }}" class="mt-2 empty:hidden"></div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="border border-dashed border-carbon/45 bg-cotton blueprint-grid px-6 py-8 text-center">
+        <div class="w-11 h-11 bg-blueprint border-2 border-carbon text-white mx-auto flex items-center justify-center mb-3" aria-hidden="true">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+        </div>
+        <p class="font-display font-bold uppercase text-base text-carbon">Semua pengingat sudah beres!</p>
+        <p class="text-xs text-graphite mt-1.5 max-w-md mx-auto">
+          Tidak ada pengingat aktif atau jatuh tempo saat ini. Kamu bisa melanjutkan tugas berikutnya dengan tenang.
+        </p>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- TAB PANEL 2: SNOOZED REMINDERS (always in DOM, hidden when inactive) -->
+  <section id="inbox-panel-snoozed" role="tabpanel" aria-labelledby="inbox-tab-snoozed" class="hidden p-5 sm:p-6">
+    {% if snoozed_reminders %}
+      <div class="space-y-3">
+        {% for r in snoozed_reminders %}
+          <article id="reminder-{{ r.pk }}"
+                   class="bg-cotton border border-carbon/35 border-l-4 p-4 {% if r.escalation_level == 3 %}border-l-vermilion{% elif r.escalation_level == 2 %}border-l-cadmium{% else %}border-l-blueprint{% endif %}">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="space-y-1.5 min-w-0 flex-1">
+                <p class="text-sm font-bold text-carbon">
+                  {{ r.task.title }}{% if r.checkpoint %} <span class="text-vermilion font-mono" aria-hidden="true">//</span> <span class="font-semibold text-graphite">{{ r.checkpoint.title }}</span>{% endif %}
+                </p>
+                <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase text-graphite">
+                  <span class="px-2 py-0.5 bg-vellum border border-carbon font-bold text-carbon">
+                    L{{ r.escalation_level }} · {{ r.escalation_level|reminder_escalation_label }}
+                  </span>
+                  {% if r.snoozed_until %}
+                    <span>Ditunda sampai <strong class="text-carbon atr-tabular">{{ r.snoozed_until|date:"d M Y, H:i" }}</strong></span>
+                    {% with sn=r.snoozed_until|relative_deadline %}
+                      <span class="text-blueprint font-bold">({{ sn.text }})</span>
+                    {% endwith %}
+                  {% endif %}
+                  <span class="font-bold text-carbon">· {{ r.snooze_count }}x tunda</span>
+                </div>
+              </div>
+
+              <fieldset class="reminder-actions border-0 p-0 m-0 flex flex-wrap items-center gap-2 font-mono text-xs uppercase font-bold shrink-0">
+                <a href="{% url 'tasks:task_detail' r.task.pk %}"
+                   class="min-h-[36px] inline-flex items-center px-3 py-1.5 bg-vellum border-2 border-carbon hover:bg-cadmium text-carbon transition-colors">
+                  Buka Tugas
+                </a>
+                {% if r.channel != "DIGEST" %}
+                  <button type="button"
+                          hx-post="{% url 'alerts:done' r.pk %}"
+                          hx-target="#inbox-sections"
+                          hx-swap="outerHTML"
+                          hx-disabled-elt="closest fieldset"
+                          class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-blueprint hover:bg-carbon text-white border-2 border-carbon disabled:opacity-50 transition-colors">
+                    Selesai
+                  </button>
+                {% endif %}
+                <button type="button"
+                        hx-post="{% url 'alerts:dismiss' r.pk %}"
+                        hx-target="#inbox-sections"
+                        hx-swap="outerHTML"
+                        hx-disabled-elt="closest fieldset"
+                        class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-vellum border-2 border-carbon hover:bg-vermilion hover:text-white text-carbon disabled:opacity-50 transition-colors">
+                  Tutup
+                </button>
+              </fieldset>
+            </div>
+            <div id="reminder-error-{{ r.pk }}" class="mt-2 empty:hidden"></div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="border border-dashed border-carbon/45 bg-cotton px-5 py-7 text-center">
+        <p class="font-mono text-xs uppercase font-bold text-carbon">Tidak ada pengingat yang sedang ditunda</p>
+        <p class="text-xs text-graphite mt-1">Pengingat yang kamu tunda sementara akan muncul kembali otomatis saat waktunya tiba.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- TAB PANEL 3: CLOSED & DONE REMINDERS (always in DOM, hidden when inactive) -->
+  <section id="inbox-panel-closed" role="tabpanel" aria-labelledby="inbox-tab-closed" class="hidden">
+    {% if closed_reminders %}
+      <div class="divide-y divide-carbon/25">
+        {% for r in closed_reminders %}
+          <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-cotton transition-colors">
+            <div class="min-w-0">
+              <p class="font-bold text-carbon truncate">
+                {{ r.task.title }}{% if r.checkpoint %} <span class="text-vermilion font-mono" aria-hidden="true">//</span> <span class="font-medium text-graphite">{{ r.checkpoint.title }}</span>{% endif %}
+              </p>
+              <p class="font-mono text-[11px] uppercase text-graphite mt-0.5 atr-tabular">
+                L{{ r.escalation_level }} · {{ r.escalation_level|reminder_escalation_label }} · {{ r.scheduled_for|date:"d M Y, H:i" }}
+              </p>
+            </div>
+            <div class="flex items-center gap-3 shrink-0 font-mono text-xs uppercase font-bold">
+              <span class="px-2.5 py-0.5 border border-carbon {% if r.status == 'DONE' %}bg-carbon text-cadmium{% else %}bg-cotton text-graphite{% endif %}">
+                {{ r.status|reminder_status_label }}
+              </span>
+              <a href="{% url 'tasks:task_detail' r.task.pk %}"
+                 class="min-h-[36px] inline-flex items-center text-blueprint hover:text-vermilion underline underline-offset-4">
+                Buka Tugas →
+              </a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="p-5 sm:p-6">
+        <div class="border border-dashed border-carbon/45 bg-cotton px-5 py-7 text-center">
+          <p class="font-mono text-xs uppercase font-bold text-carbon">Belum ada pengingat yang selesai atau ditutup</p>
+          <p class="text-xs text-graphite mt-1">20 riwayat pengingat terakhir yang telah kamu selesaikan akan tercatat di sini.</p>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% if include_oob_nav_badge %}
+  <span id="nav-alert-badge" hx-swap-oob="outerHTML" data-nav-alert-badge class="{% if not active_alert_count %}hidden {% endif %}ml-1.5 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 bg-cadmium text-carbon text-[11px] font-bold">{% if active_alert_count > 99 %}99+{% elif active_alert_count %}{{ active_alert_count }}{% else %}0{% endif %}</span>
+  <span id="nav-alert-badge-mobile" hx-swap-oob="outerHTML" data-nav-alert-badge class="{% if not active_alert_count %}hidden {% endif %}ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 bg-cadmium text-carbon text-[11px] font-bold">{% if active_alert_count > 99 %}99+{% elif active_alert_count %}{{ active_alert_count }}{% else %}0{% endif %}</span>
+{% endif %}

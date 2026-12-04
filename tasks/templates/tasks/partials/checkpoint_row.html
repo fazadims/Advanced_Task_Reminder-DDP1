@@ -1,0 +1,128 @@
+{% load task_ux %}
+{% phase_choices as checkpoint_phases %}
+{% with cp_dl=cp.target_deadline|relative_deadline %}
+<div id="cp-{{ cp.pk }}" class="p-3.5 sm:p-4 border-2 border-carbon transition {% if cp.is_done %}bg-cotton/70 border-l-8 border-l-carbon{% elif cp_dl.is_overdue %}bg-[#FDECE8] border-l-8 border-l-vermilion{% else %}bg-vellum hover:bg-cotton border-l-8 border-l-blueprint{% endif %}">
+  <div class="flex flex-wrap sm:flex-nowrap items-start justify-between gap-x-3 gap-y-2.5">
+    <div class="flex items-start gap-3 min-w-0 flex-1">
+      <input type="checkbox"
+             {% if cp.is_done %}checked{% endif %}
+             hx-post="{% url 'tasks:toggle_checkpoint' cp.pk %}"
+             hx-target="#cp-{{ cp.pk }}"
+             hx-swap="outerHTML"
+             hx-disabled-elt="this"
+             aria-label="Tandai checkpoint {{ cp.title }}"
+             class="mt-0.5 h-5 w-5 shrink-0 rounded-none border-2 border-carbon text-blueprint accent-blueprint focus:ring-blueprint cursor-pointer disabled:opacity-50">
+      <div class="min-w-0">
+        <p class="text-sm font-bold leading-snug break-words {% if cp.is_done %}line-through text-graphite{% else %}text-carbon{% endif %}">
+          {{ cp.title }}
+        </p>
+        <div class="flex flex-wrap items-center gap-1.5 mt-1.5 font-mono text-[11px]">
+          <span class="px-2 py-0.5 bg-carbon text-cotton font-bold uppercase">{{ cp.get_phase_display }}</span>
+          {% if cp.is_done %}
+            <span class="text-graphite font-bold">{{ cp.target_deadline|date:"d M Y, H:i" }}</span>
+          {% else %}
+            <span class="px-2 py-0.5 border border-carbon font-bold uppercase {% if cp_dl.is_overdue %}bg-vermilion text-white{% elif cp_dl.tone == 'urgent' or cp_dl.tone == 'soon' %}bg-cadmium text-carbon{% else %}bg-cotton text-carbon{% endif %}">{{ cp_dl.text }}</span>
+            <span class="text-graphite">{{ cp.target_deadline|date:"d M, H:i" }}</span>
+          {% endif %}
+          <span class="text-graphite" aria-hidden="true">·</span>
+          <span class="text-blueprint font-bold uppercase">{{ cp.estimated_minutes|human_duration }}</span>
+          {% if cp.is_ai_generated %}
+            <span class="px-2 py-0.5 bg-blueprint text-white border border-carbon text-[11px] font-bold uppercase">AI</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0 ml-auto font-mono text-[11px] uppercase font-bold">
+      {% if not cp.is_done %}
+        <a href="{% url 'tasks:focus_mode' cp.task_id %}?checkpoint={{ cp.pk }}"
+           class="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 border-2 border-carbon bg-cotton hover:bg-vermilion hover:text-white text-carbon transition-colors"
+           title="Mulai sesi fokus untuk checkpoint ini">
+          <svg class="w-3 h-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/>
+          </svg>
+          <span>Fokus</span>
+        </a>
+      {% endif %}
+      <button type="button"
+              data-toggle-editor="#cp-edit-{{ cp.pk }}"
+              aria-expanded="{% if edit_error %}true{% else %}false{% endif %}"
+              aria-controls="cp-edit-{{ cp.pk }}"
+              class="uppercase min-h-[36px] px-3 py-1.5 border-2 border-carbon bg-vellum text-carbon hover:bg-cadmium transition-colors">
+        Edit
+      </button>
+      <button type="button"
+              hx-post="{% url 'tasks:delete_checkpoint' cp.pk %}"
+              hx-target="#cp-{{ cp.pk }}"
+              hx-swap="outerHTML"
+              hx-confirm="Hapus checkpoint ini?"
+              hx-disabled-elt="this"
+              class="uppercase min-h-[36px] px-3 py-1.5 border-2 border-carbon bg-vellum text-vermilion hover:bg-vermilion hover:text-white disabled:opacity-50 transition-colors">
+        Hapus
+      </button>
+    </div>
+  </div>
+
+  <form id="cp-edit-{{ cp.pk }}"
+        data-inline-editor
+        hx-post="{% url 'tasks:edit_checkpoint' cp.pk %}"
+        hx-target="#cp-{{ cp.pk }}"
+        hx-swap="outerHTML"
+        hx-disabled-elt="find button[type='submit']"
+        class="{% if not edit_error %}hidden {% endif %}mt-3 pt-3 border-t-2 border-carbon space-y-2.5">
+    {% csrf_token %}
+    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+      <div class="sm:col-span-4">
+        <label for="edit-cp-title-{{ cp.pk }}" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Judul Langkah</label>
+        <input id="edit-cp-title-{{ cp.pk }}" type="text" name="title" value="{% if edit_values %}{{ edit_values.title }}{% else %}{{ cp.title }}{% endif %}" data-orig-value="{{ cp.title }}" required aria-label="Judul checkpoint"
+               class="w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-1.5 text-xs text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+      </div>
+      <div class="sm:col-span-3">
+        <label for="edit-cp-phase-{{ cp.pk }}" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Tahap</label>
+        <select id="edit-cp-phase-{{ cp.pk }}" name="phase" data-orig-value="{{ cp.phase }}" aria-label="Tahap checkpoint"
+                class="w-full rounded-none border-2 border-carbon px-2 py-1.5 text-xs bg-cotton text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+          {% for val, label in checkpoint_phases %}
+            <option value="{{ val }}" {% if edit_values %}{% if edit_values.phase == val %}selected{% endif %}{% elif cp.phase == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="sm:col-span-3">
+        <label for="edit-cp-deadline-{{ cp.pk }}" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Target Tenggat</label>
+        <input id="edit-cp-deadline-{{ cp.pk }}" type="datetime-local" name="target_deadline" value="{% if edit_values %}{{ edit_values.target_deadline }}{% else %}{{ cp.target_deadline|date:'Y-m-d\TH:i' }}{% endif %}" data-orig-value="{{ cp.target_deadline|date:'Y-m-d\TH:i' }}" max="{{ cp.task.deadline|date:'Y-m-d\TH:i' }}" required aria-label="Target tenggat checkpoint"
+               class="w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-1.5 text-xs text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+      </div>
+      <div class="sm:col-span-2">
+        <label for="edit-cp-minutes-{{ cp.pk }}" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Estimasi (mnt)</label>
+        <input id="edit-cp-minutes-{{ cp.pk }}" type="number" name="estimated_minutes" value="{% if edit_values %}{{ edit_values.estimated_minutes }}{% else %}{{ cp.estimated_minutes }}{% endif %}" data-orig-value="{{ cp.estimated_minutes }}" min="1" max="600" aria-label="Estimasi menit"
+               class="w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-1.5 text-xs text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+      </div>
+    </div>
+    {% if edit_error %}
+      <p data-editor-error role="alert" class="px-3 py-2 bg-vermilion text-white font-mono text-xs font-bold mt-1">{{ edit_error }}</p>
+    {% endif %}
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-mono text-[11px] uppercase text-graphite">Tekan Esc untuk batal</span>
+      <div class="flex items-center gap-2 font-mono text-xs uppercase font-bold">
+        <button type="button"
+                data-close-editor="#cp-edit-{{ cp.pk }}"
+                class="uppercase px-3 py-1.5 border-2 border-carbon bg-cotton text-carbon hover:bg-cadmium transition-colors">
+          Batal
+        </button>
+        <button type="submit"
+                class="uppercase px-3.5 py-1.5 border-2 border-carbon bg-carbon text-cadmium hover:bg-blueprint hover:text-white disabled:opacity-50 transition-colors">
+          Simpan
+        </button>
+      </div>
+    </div>
+  </form>
+</div>
+{% endwith %}
+{% if include_oob_progress %}
+  {% include "tasks/partials/progress_bar.html" with task=cp.task oob=True %}
+{% endif %}
+{% if include_oob_reminders %}
+  {% include "tasks/partials/upcoming_reminders.html" with task=cp.task reminders=reminders oob=True %}
+{% endif %}
+{% if include_oob_priority %}
+  {% include "tasks/partials/priority_card.html" with task=cp.task oob=True %}
+{% endif %}

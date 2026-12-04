@@ -125,8 +125,16 @@ def fetch_ics_from_url(ics_url: str, timeout: int = 15) -> str:
         raise ValueError(f"Gagal mengunduh kalender dari URL SCELE: {exc.reason}") from exc
 
 
-def sync_ics_content_for_user(user, ics_content: str) -> dict:
+def sync_ics_content_for_user(user, ics_content: str, source_url: str = "") -> dict:
     """Menyinkronkan event .ics ke model Task milik user tanpa duplikat."""
+    from decimal import Decimal
+    from brp.services.matcher import (
+        detect_category_from_title,
+        map_brp_category_to_task_category,
+    )
+    from core.models import UserPreference
+    from tasks.services.priority import recalculate_task_priority
+
     events = parse_ics_events(ics_content)
     created_count = 0
     updated_count = 0
@@ -144,23 +152,39 @@ def sync_ics_content_for_user(user, ics_content: str) -> dict:
         if matched_course:
             matched_comp, est_weight = match_task_to_brp(matched_course, summary)
 
-        _, created = Task.objects.update_or_create(
+        brp_cat = matched_comp.category if matched_comp else detect_category_from_title(summary)
+        task_category = map_brp_category_to_task_category(brp_cat)
+
+        task_obj, created = Task.objects.update_or_create(
             user=user,
             external_uid=uid,
             defaults={
-                "title": summary,
+                "title": summary[:200],
                 "description": description,
+                "category": task_category,
                 "deadline": deadline,
                 "course": matched_course,
-                "grading_component": matched_comp,
-                "estimated_weight": est_weight,
+                "component": matched_comp,
+                "weight_percentage": Decimal(str(round(est_weight, 2))),
                 "source": "SCELE_ICS",
             },
+        )
+        recalculate_task_priority(task_obj)
+        task_obj.save(
+            update_fields=["priority_score", "priority_level", "priority_reason", "updated_at"]
         )
         if created:
             created_count += 1
         else:
             updated_count += 1
+
+    pref, _ = UserPreference.objects.get_or_create(user=user)
+    pref.ics_last_synced_at = timezone.now()
+    update_fields = ["ics_last_synced_at"]
+    if source_url:
+        pref.ics_feed_url = source_url[:200]
+        update_fields.append("ics_feed_url")
+    pref.save(update_fields=update_fields)
 
     return {
         "total_events": len(events),

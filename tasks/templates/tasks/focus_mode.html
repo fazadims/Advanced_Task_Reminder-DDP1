@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% load static task_ux %}
+{% block title %}Mode Fokus: {{ task.title }} — ATR{% endblock %}
+
+{% block site_header %}
+  <header class="sticky top-0 z-30 bg-carbon text-cotton border-b-4 border-vermilion">
+    <nav aria-label="Navigasi mode fokus" class="max-w-3xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <a href="{% url 'tasks:task_detail' task.pk %}"
+         class="inline-flex items-center gap-2 px-3 py-2 border border-cotton/40 hover:bg-cotton hover:text-carbon font-mono text-xs uppercase font-bold text-cotton transition-colors min-h-[38px]">
+        <span aria-hidden="true">&larr;</span>
+        <span class="truncate max-w-[11rem] sm:max-w-xs">Kembali ke Detail</span>
+      </a>
+      <span class="inline-flex items-center gap-2 font-mono text-xs uppercase font-bold px-3 py-1.5 bg-cotton/10 text-cotton border border-cotton/30 atr-tabular shrink-0">
+        <span class="w-2 h-2 bg-cadmium shrink-0" aria-hidden="true"></span>
+        <span>Fokus hari ini: <strong id="today-focus-minutes" class="text-cadmium font-bold">{{ today_focus_minutes|default:0 }}</strong> mnt</span>
+      </span>
+    </nav>
+  </header>
+{% endblock %}
+
+{% block content %}
+<div id="pomodoro-app"
+     data-task-id="{{ task.pk }}"
+     data-start-url="{% url 'tasks:start_focus_session' %}"
+     data-finish-url-template="{% url 'tasks:finish_focus_session' 0 %}"
+     data-csrf="{{ csrf_token }}"
+     class="max-w-xl mx-auto">
+
+  <section class="bg-vellum border-4 border-carbon hard-offset text-center overflow-hidden">
+    <!-- COMPACT TASK HEADER -->
+    <div class="px-5 py-4 sm:px-7 sm:py-5 border-b-2 border-carbon blueprint-grid space-y-2">
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <span id="phase-pill"
+              class="inline-flex items-center px-3 py-1 border-2 border-carbon bg-carbon text-cadmium font-mono text-xs uppercase font-bold">
+          Sesi Fokus
+        </span>
+        {% if task.course %}
+          <span class="inline-flex items-center px-2.5 py-1 bg-cotton border border-carbon text-carbon font-mono text-xs uppercase font-bold">
+            {{ task.course.code }}
+          </span>
+        {% endif %}
+      </div>
+
+      <h1 class="font-display text-xl sm:text-3xl font-extrabold uppercase tracking-tight text-carbon leading-tight">
+        {{ task.title }}
+      </h1>
+
+      {% with dl=task.deadline|relative_deadline %}
+        <div class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs">
+          <span class="inline-flex items-center px-2 py-0.5 border border-carbon font-bold uppercase {% if dl.is_overdue %}bg-vermilion text-white{% elif dl.tone == 'urgent' or dl.tone == 'soon' %}bg-cadmium text-carbon{% else %}bg-cotton text-carbon{% endif %}">
+            {{ dl.text }}
+          </span>
+          <span class="text-graphite font-bold">Tenggat: {{ task.deadline|date:"d M Y, H:i" }}</span>
+        </div>
+      {% endwith %}
+    </div>
+
+    <div class="p-4 sm:p-6 space-y-4">
+      <!-- COMPACT CHECKPOINT SELECTOR + MODE SEGMENTED CONTROL -->
+      <div class="grid grid-cols-1 gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 text-left">
+          <label for="checkpoint-select" class="font-mono text-[11px] uppercase font-bold text-graphite shrink-0">
+            Target Checkpoint:
+          </label>
+          <select id="checkpoint-select" name="checkpoint_id"
+                  class="flex-1 rounded-none border-2 border-carbon px-3 py-2 text-sm text-carbon bg-cotton focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20 disabled:bg-cotton disabled:text-graphite">
+            <option value="">Fokus Umum Tugas</option>
+            {% for cp in checkpoints %}
+              <option value="{{ cp.pk }}" {% if selected_checkpoint_id and cp.pk == selected_checkpoint_id %}selected{% endif %}>
+                {{ cp.title }} ({{ cp.estimated_minutes|human_duration }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="grid grid-cols-3 border-2 border-carbon divide-x-2 divide-carbon" role="group" aria-label="Pilih mode fokus">
+          <button type="button" data-mode="POMODORO_25_5" data-minutes="25" data-break-minutes="5" aria-pressed="true"
+                  class="mode-btn py-2.5 px-2 bg-carbon text-cadmium font-mono text-xs uppercase font-bold disabled:opacity-50 transition-colors">
+            Pomodoro 25/5
+          </button>
+          <button type="button" data-mode="DEEP_50_10" data-minutes="50" data-break-minutes="10" aria-pressed="false"
+                  class="mode-btn py-2.5 px-2 bg-cotton text-carbon hover:bg-cadmium font-mono text-xs uppercase font-bold disabled:opacity-50 transition-colors">
+            Deep Work 50/10
+          </button>
+          <button type="button" data-mode="CUSTOM" data-minutes="30" data-break-minutes="5" aria-pressed="false"
+                  class="mode-btn py-2.5 px-2 bg-cotton text-carbon hover:bg-cadmium font-mono text-xs uppercase font-bold disabled:opacity-50 transition-colors">
+            Kustom
+          </button>
+        </div>
+
+        <div id="custom-minutes-wrapper" class="hidden items-center justify-center gap-2.5 font-mono text-xs text-carbon">
+          <label for="custom-minutes" class="font-bold uppercase">Durasi fokus (menit):</label>
+          <input id="custom-minutes" type="number" min="1" max="180" value="30"
+                 class="w-20 rounded-none border-2 border-carbon px-2.5 py-1.5 text-center font-mono text-sm font-bold text-carbon bg-cotton focus:border-blueprint focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+        </div>
+      </div>
+
+      <!-- CLEAN CONSTRUCTIVIST CHRONOMETER DIAL (FLOATING ON VELLUM) -->
+      <div class="py-1 flex flex-col items-center">
+        <div class="relative w-48 h-48 sm:w-52 sm:h-52 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 224 224" aria-hidden="true">
+            <circle cx="112" cy="112" r="96"
+                    fill="none" stroke="#121316" stroke-opacity="0.14" stroke-width="12"></circle>
+            <circle id="timer-ring-progress"
+                    class="atr-ring-progress"
+                    cx="112" cy="112" r="96"
+                    fill="none" stroke="#C42B14" stroke-width="12"
+                    stroke-linecap="butt"
+                    stroke-dasharray="603.19"
+                    stroke-dashoffset="0"></circle>
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center px-4">
+            <div id="timer-display"
+                 class="text-4xl sm:text-5xl font-mono font-bold tracking-tight text-carbon tabular-nums atr-tabular">
+              25:00
+            </div>
+            <div class="mt-2 inline-flex items-center justify-center gap-1.5 font-mono text-[11px] font-bold text-graphite">
+              <span id="timer-status-dot" class="w-2.5 h-2.5 rounded-full bg-graphite shrink-0" aria-hidden="true"></span>
+              <p id="timer-status" aria-live="polite">Siap fokus</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SESSION COMPLETE BANNER -->
+      <div id="session-complete-banner"
+           class="hidden border-4 border-carbon bg-cadmium/30 hard-offset-sm p-4 text-left space-y-3 atr-swap-enter">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 border-2 border-carbon bg-blueprint text-white inline-flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd"/>
+              </svg>
+            </span>
+            <div>
+              <p id="complete-minutes-text" class="font-display font-extrabold uppercase text-sm text-carbon">+25 menit dicatat!</p>
+              <p class="font-mono text-xs text-graphite">Kerja bagus — beri jeda singkat agar fokus tetap tajam.</p>
+            </div>
+          </div>
+          <span id="complete-checkpoint-badge"
+                class="hidden px-2.5 py-0.5 bg-blueprint border-2 border-carbon text-white font-mono text-[11px] uppercase font-bold">
+            Checkpoint selesai &#10003;
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-1 font-mono text-xs uppercase font-bold">
+          <button id="btn-start-break" type="button"
+                  class="uppercase px-4 py-2.5 border-2 border-carbon bg-blueprint hover:bg-carbon text-white transition-colors">
+            Mulai Istirahat 5 Menit
+          </button>
+          <button id="btn-next-focus" type="button"
+                  class="uppercase px-4 py-2.5 border-2 border-carbon bg-vellum hover:bg-cadmium text-carbon transition-colors">
+            Mulai Sesi Berikutnya
+          </button>
+        </div>
+      </div>
+
+      <!-- CONDITIONAL MARK CHECKPOINT DONE TOGGLE (Shown only when a specific checkpoint is selected) -->
+      <div id="mark-checkpoint-wrapper" class="{% if not selected_checkpoint_id %}hidden {% endif %}bg-cotton border-2 border-carbon p-3 text-left">
+        <label for="mark-checkpoint-done"
+               class="inline-flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-carbon cursor-pointer select-none">
+          <input id="mark-checkpoint-done" type="checkbox"
+                 class="h-4 w-4 rounded-none border-2 border-carbon text-blueprint accent-blueprint focus:ring-blueprint disabled:opacity-40 disabled:cursor-not-allowed">
+          <span>Tandai checkpoint terpilih selesai setelah sesi berakhir</span>
+        </label>
+        <p id="mark-checkpoint-hint" class="hidden font-mono text-[11px] text-graphite mt-1">
+          Pilih checkpoint spesifik di atas untuk mengaktifkan opsi ini.
+        </p>
+      </div>
+
+      <!-- FOCUS CONTROLS (Always above desktop & mobile folds!) -->
+      <div id="focus-controls" class="pt-1">
+        <div class="flex flex-wrap items-center justify-center gap-2.5 font-display font-bold text-xs sm:text-sm">
+          <button id="btn-start" type="button"
+                  class="uppercase w-full sm:w-auto px-8 py-3.5 border-2 border-carbon bg-vermilion hover:bg-carbon text-white hard-offset-sm disabled:opacity-40 transition-colors">
+            Mulai Fokus
+          </button>
+          <button id="btn-pause" type="button" disabled
+                  class="hidden uppercase px-5 py-3 border-2 border-carbon bg-cotton hover:bg-cadmium text-carbon disabled:opacity-40 transition-colors">
+            Jeda
+          </button>
+          <button id="btn-complete" type="button" disabled
+                  class="hidden uppercase px-5 py-3 border-2 border-carbon bg-blueprint hover:bg-carbon text-white disabled:opacity-40 transition-colors">
+            Selesai
+          </button>
+          <button id="btn-abandon" type="button" disabled
+                  class="hidden uppercase px-5 py-3 border-2 border-carbon bg-vellum hover:bg-vermilion hover:text-white text-vermilion disabled:opacity-40 transition-colors">
+            Batalkan
+          </button>
+        </div>
+      </div>
+
+      <!-- BREAK CONTROLS -->
+      <div id="break-controls" class="hidden pt-1">
+        <div class="flex flex-wrap items-center justify-center gap-2.5 font-display font-bold text-xs sm:text-sm">
+          <button id="btn-break-pause" type="button"
+                  class="uppercase px-5 py-3 border-2 border-carbon bg-cotton hover:bg-cadmium text-carbon transition-colors">
+            Jeda Istirahat
+          </button>
+          <button id="btn-skip-break" type="button"
+                  class="uppercase px-5 py-3 border-2 border-carbon bg-blueprint hover:bg-carbon text-white transition-colors">
+            Lewati Istirahat
+          </button>
+        </div>
+      </div>
+
+      <!-- SHORTCUT FOOTER -->
+      <div class="pt-3 border-t border-carbon/30 hidden sm:flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono text-xs text-graphite">
+        <span class="inline-flex items-center gap-2">
+          <kbd class="atr-kbd">Space</kbd>
+          <span class="uppercase font-bold">Mulai / Jeda</span>
+        </span>
+        <span class="text-carbon font-bold" aria-hidden="true">//</span>
+        <span class="inline-flex items-center gap-2">
+          <kbd class="atr-kbd">R</kbd>
+          <span class="uppercase font-bold">Reset</span>
+        </span>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'js/pomodoro.js' %}" defer></script>
+{% endblock %}

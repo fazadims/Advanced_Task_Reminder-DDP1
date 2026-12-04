@@ -1,0 +1,30 @@
+<div class="atr-coaching-box rounded-none border-2 border-carbon border-l-8 p-4 text-xs space-y-2.5 atr-swap-enter {% if tone == 'strict' %}bg-rose-50 border-l-vermilion text-carbon{% elif tone == 'minimal' %}bg-slate-50 border-l-carbon text-carbon{% else %}bg-emerald-50 border-l-blueprint text-carbon{% endif %}">
+  <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-carbon/20">
+    <span class="font-mono text-xs font-bold tracking-wider uppercase text-carbon">
+      Gaya: {% if tone == 'strict' %}Tegas{% elif tone == 'minimal' %}Ringkas{% else %}Ramah{% endif %}
+    </span>
+    <span class="px-2.5 py-0.5 bg-carbon text-cadmium font-mono text-[11px] font-bold uppercase tracking-wider">
+      {% if source == "gemini" or source == "ai" %}AI Coaching{% else %}Mode Template{% endif %}
+    </span>
+  </div>
+  <p class="text-sm font-semibold text-carbon leading-relaxed">{{ message }}</p>
+  <div class="pt-2 border-t border-carbon/15 flex flex-wrap items-center justify-between gap-2">
+    {% if tone == current_coaching_tone %}
+      <span data-saved-tone-label="{{ tone_label }}" class="font-mono text-[11px] uppercase font-bold text-blueprint">
+        ✓ Gaya aktif saat ini
+      </span>
+    {% else %}
+      <span class="font-mono text-[11px] uppercase text-graphite">
+        Pratinjau saja — belum disimpan
+      </span>
+      <button type="button"
+              hx-post="{% url 'alerts:coaching_preview' %}"
+              hx-vals='{"tone": "{{ tone }}", "save": "1"}'
+              hx-target="#coaching-preview-box"
+              hx-swap="innerHTML"
+              class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 bg-carbon hover:bg-blueprint text-cadmium hover:text-white border-2 border-carbon font-mono text-[11px] font-bold transition-colors">
+        Simpan Gaya Ini
+      </button>
+    {% endif %}
+  </div>
+</div>

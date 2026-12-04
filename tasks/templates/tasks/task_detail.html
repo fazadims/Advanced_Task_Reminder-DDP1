@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+{% load task_ux %}
+{% block title %}{{ task.title }} — ATR{% endblock %}
+
+{% block content %}
+{% phase_choices as checkpoint_phases %}
+{% with dl=task.deadline|relative_deadline %}
+
+<div class="mb-5 flex items-center justify-between gap-3">
+  <a href="{% url 'tasks:task_list' %}"
+     class="inline-flex items-center gap-2 min-h-[36px] px-3.5 py-1.5 border-2 border-carbon bg-vellum hover:bg-cadmium font-mono text-xs uppercase font-bold text-carbon transition-colors">
+    <span aria-hidden="true">&larr;</span>
+    <span>Kembali ke Daftar Tugas</span>
+  </a>
+  <span class="hidden sm:inline-block font-mono text-[11px] uppercase font-bold text-blueprint tracking-widest">
+    {% if task.course %}{{ task.course.code }} · {% endif %}{{ task.get_category_display }}
+  </span>
+</div>
+
+{% if task.is_overdue %}
+  <div role="alert" class="mb-5 bg-vermilion text-white border-2 border-carbon hard-offset-sm px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-start gap-3">
+      <span class="shrink-0 mt-0.5 w-9 h-9 border-2 border-carbon bg-cadmium text-carbon flex items-center justify-center">
+        <svg class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
+        </svg>
+      </span>
+      <div>
+        <p class="font-display font-extrabold uppercase text-sm sm:text-base leading-tight">
+          Tugas ini sudah melewati tenggat waktu ({{ dl.text }}).
+        </p>
+        <p class="text-xs text-white/90 mt-1">
+          Mulai sesi fokus singkat sekarang untuk segera menyelesaikannya atau perbarui tenggat jika ada perpanjangan.
+        </p>
+      </div>
+    </div>
+    {% if task.status != 'ARCHIVED' %}
+      <a href="{% url 'tasks:focus_mode' task.pk %}"
+         class="inline-flex items-center min-h-[38px] px-4 py-2 border-2 border-carbon bg-cadmium hover:bg-carbon hover:text-cadmium text-carbon font-mono text-xs uppercase font-bold shrink-0 transition-colors">
+        Mulai Mode Fokus &rarr;
+      </a>
+    {% endif %}
+  </div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+  <!-- LEFT 2 COLUMNS -->
+  <div class="lg:col-span-2 space-y-6">
+    <!-- TIER 1 HERO ANCHOR: TASK HEADER CARD -->
+    <section class="bg-vellum border-4 border-carbon hard-offset">
+      <div class="p-5 sm:p-6 blueprint-grid border-b-2 border-carbon">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap items-start justify-between gap-4">
+          <div class="space-y-2.5 min-w-0 flex-1 w-full">
+            <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase font-bold">
+              {% if task.course %}
+                <span class="px-2.5 py-0.5 bg-carbon text-cotton">
+                  {{ task.course.code }} — {{ task.course.name }}
+                </span>
+              {% endif %}
+              <span class="px-2.5 py-0.5 border border-carbon bg-cotton text-carbon">
+                {{ task.get_category_display }}
+              </span>
+              {% if task.is_group_project %}
+                <span class="px-2.5 py-0.5 border border-carbon bg-blueprint text-white">
+                  Proyek Kelompok
+                </span>
+              {% endif %}
+            </div>
+            <h1 class="font-display font-extrabold uppercase text-2xl sm:text-3xl tracking-tight text-carbon break-words leading-tight">
+              {{ task.title }}
+            </h1>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 font-mono text-xs uppercase font-bold w-full sm:w-auto max-w-full">
+            {% if task.status != 'ARCHIVED' %}
+              <a href="{% url 'tasks:focus_mode' task.pk %}"
+                 class="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 border-2 border-carbon bg-vermilion hover:bg-carbon text-white hard-offset-sm transition-colors">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/>
+                </svg>
+                <span>Mulai Mode Fokus</span>
+              </a>
+
+              <form method="post" action="{% url 'tasks:task_quick_done' task.pk %}" class="inline">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'tasks:task_detail' task.pk %}">
+                {% if task.status == 'DONE' %}
+                  <button type="submit" class="uppercase min-h-[40px] px-3.5 py-2 border-2 border-carbon bg-cotton hover:bg-cadmium text-carbon transition-colors">
+                    Buka Lagi
+                  </button>
+                {% else %}
+                  <button type="submit" class="uppercase min-h-[40px] px-3.5 py-2 border-2 border-carbon bg-carbon hover:bg-blueprint text-cotton transition-colors">
+                    Selesai
+                  </button>
+                {% endif %}
+              </form>
+            {% endif %}
+
+            <details class="relative">
+              <summary class="list-none cursor-pointer select-none inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 border-2 border-carbon bg-vellum hover:bg-cadmium text-carbon transition-colors">
+                <span>Lainnya</span>
+                <span aria-hidden="true">▾</span>
+              </summary>
+              <div class="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-44 bg-vellum border-2 border-carbon hard-offset-sm z-20 flex flex-col divide-y divide-carbon/20">
+                <a href="{% url 'tasks:task_update' task.pk %}"
+                   class="block px-3.5 py-2.5 text-left text-carbon hover:bg-cadmium transition-colors">
+                  Edit Tugas
+                </a>
+                <form method="post" action="{% url 'tasks:task_archive' task.pk %}" class="block">
+                  {% csrf_token %}
+                  <button type="submit" class="w-full text-left uppercase px-3.5 py-2.5 text-carbon hover:bg-cadmium transition-colors">
+                    {% if task.status == 'ARCHIVED' %}Pulihkan Tugas{% else %}Arsipkan{% endif %}
+                  </button>
+                </form>
+                <form method="post" action="{% url 'tasks:task_delete' task.pk %}" class="block" onsubmit="return confirm('Hapus tugas ini secara permanen?');">
+                  {% csrf_token %}
+                  <button type="submit" class="w-full text-left uppercase px-3.5 py-2.5 text-vermilion hover:bg-vermilion hover:text-white transition-colors">
+                    Hapus Tugas
+                  </button>
+                </form>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        {% if task.description %}
+          <div class="mt-4 p-3.5 bg-vellum border border-carbon/30 text-sm text-carbon whitespace-pre-line leading-relaxed">{{ task.description }}</div>
+        {% endif %}
+      </div>
+
+      <!-- 4-COLUMN TELEMETRY STRIP (Space Mono tabular numerals, zero self-parroting) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-carbon/25 bg-cotton text-sm">
+        <div class="p-4">
+          <p class="font-mono text-[11px] uppercase font-bold text-graphite mb-1.5">Tenggat Waktu</p>
+          <div class="flex flex-wrap items-center gap-1.5">
+            {% if task.status == 'DONE' %}
+              <span class="inline-block px-2 py-0.5 border border-carbon bg-carbon text-cadmium font-mono text-[11px] uppercase font-bold">Selesai</span>
+            {% elif task.status == 'ARCHIVED' %}
+              <span class="inline-block px-2 py-0.5 border border-carbon bg-vellum text-graphite font-mono text-[11px] uppercase font-bold">Diarsipkan</span>
+            {% else %}
+              <span class="inline-block px-2 py-0.5 border border-carbon font-mono text-[11px] uppercase font-bold {% if dl.is_overdue %}bg-vermilion text-white{% elif dl.tone == 'urgent' or dl.tone == 'soon' %}bg-cadmium text-carbon{% else %}bg-vellum text-carbon{% endif %}">{{ dl.text }}</span>
+            {% endif %}
+          </div>
+          <p class="font-mono text-xs font-bold text-carbon mt-1.5 tabular-nums">{{ task.deadline|date:"d M Y, H:i" }}</p>
+        </div>
+
+        <div class="p-4">
+          <p class="font-mono text-[11px] uppercase font-bold text-graphite mb-1.5">Bobot BRP</p>
+          {% if task.weight_percentage > 0 %}
+            <p class="font-mono text-xl font-bold text-carbon tabular-nums leading-none">{{ task.weight_percentage|format_weight }}</p>
+            <p class="font-mono text-[11px] text-graphite mt-1.5">
+              {% if task.component %}{{ task.component.name }}{% else %}dari nilai akhir{% endif %}
+            </p>
+          {% else %}
+            <p class="font-mono text-xl font-bold text-graphite tabular-nums leading-none">{{ task.weight_percentage|format_weight }}</p>
+            <p class="font-mono text-[11px] text-graphite mt-1.5">
+              {% if task.component %}{{ task.component.name }}{% else %}Belum diatur{% endif %}
+            </p>
+          {% endif %}
+        </div>
+
+        <div class="p-4">
+          <p class="font-mono text-[11px] uppercase font-bold text-graphite mb-1.5">Estimasi Waktu</p>
+          <p class="font-mono text-xl font-bold text-carbon tabular-nums leading-none">{{ task.estimated_minutes|human_duration }}</p>
+          {% if task.estimated_minutes >= 60 %}
+            <p class="font-mono text-[11px] text-graphite mt-1.5 tabular-nums">{{ task.estimated_minutes }} menit total</p>
+          {% endif %}
+        </div>
+
+        <div class="p-4">
+          <p class="font-mono text-[11px] uppercase font-bold text-graphite mb-1.5">Fokus Tercatat</p>
+          <p class="font-mono text-xl font-bold text-blueprint tabular-nums leading-none">{{ total_focus_minutes|default:0|human_duration }}</p>
+          {% if total_focus_minutes >= 60 %}
+            <p class="font-mono text-[11px] text-graphite mt-1.5 tabular-nums">{{ total_focus_minutes }} menit selesai</p>
+          {% elif total_focus_minutes == 0 %}
+            <p class="font-mono text-[11px] text-graphite mt-1.5">Belum ada sesi</p>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <!-- TIER 2 WORKSPACE MODULE: UNIFIED PROGRESS + CHECKPOINTS -->
+    <section class="bg-vellum border-2 border-carbon">
+      <div class="px-5 py-3.5 bg-carbon text-cotton flex flex-wrap items-center justify-between gap-3 border-b-2 border-carbon">
+        <div>
+          <h2 class="font-display font-bold uppercase tracking-wider text-sm">TAHAP PENGERJAAN (CHECKPOINT)</h2>
+          <p class="text-xs text-cotton/80 mt-0.5">Pecah tugas menjadi langkah kecil agar lebih ringan dicicil.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase font-bold">
+          <button type="button"
+                  hx-post="{% url 'tasks:regenerate_checkpoints' task.pk %}"
+                  hx-target="#checkpoint-list"
+                  hx-swap="outerHTML"
+                  hx-confirm="Ganti semua checkpoint yang belum selesai dengan milestone otomatis? Checkpoint yang sudah selesai tetap dipertahankan."
+                  hx-disabled-elt="this"
+                  class="uppercase min-h-[36px] px-3 py-1.5 border border-cotton/50 bg-carbon text-cotton hover:bg-cotton hover:text-carbon disabled:opacity-50 transition-colors">
+            Buat Otomatis
+          </button>
+          <button type="button"
+                  id="ai-context-toggle-btn"
+                  aria-expanded="false"
+                  aria-controls="ai-context-panel"
+                  onclick="var p = document.getElementById('ai-context-panel'); if (!p) return; var hidden = p.classList.toggle('hidden'); this.setAttribute('aria-expanded', hidden ? 'false' : 'true'); if (!hidden) { var inp = document.getElementById('ai-extra-context'); if (inp) inp.focus(); }"
+                  class="uppercase min-h-[36px] px-3 py-1.5 border border-cadmium bg-cadmium text-carbon hover:bg-vellum transition-colors"
+                  title="Tambahkan catatan konteks agar saran AI lebih spesifik">
+            + Konteks AI
+          </button>
+          <button type="button"
+                  id="btn-ai-suggest"
+                  hx-post="{% url 'tasks:preview_ai_checkpoints' task.pk %}"
+                  hx-target="#ai-checkpoint-preview-box"
+                  hx-swap="innerHTML"
+                  hx-include="#ai-extra-context"
+                  hx-disabled-elt="this"
+                  hx-indicator="#ai-suggest-spinner"
+                  class="uppercase min-h-[36px] px-3.5 py-1.5 border border-cotton/40 bg-blueprint hover:bg-cadmium hover:text-carbon disabled:opacity-50 text-white transition-colors">
+            Saran Sub-tugas (AI)
+          </button>
+          <span id="ai-suggest-spinner" class="htmx-indicator font-mono text-xs text-cadmium font-bold">Menyusun saran...</span>
+        </div>
+      </div>
+
+      <!-- Merged Progress Strip (keeps #task-progress-bar OOB swap contract intact) -->
+      {% include "tasks/partials/progress_bar.html" with task=task oob=False %}
+
+      <div class="p-5 sm:p-6 space-y-5">
+        <div id="ai-context-panel"
+             data-dismiss-on-escape
+             data-return-focus="#ai-context-toggle-btn"
+             class="hidden border border-carbon/30 bg-cotton p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="ai-extra-context" class="block font-mono text-xs uppercase font-bold text-blueprint">
+              Konteks Tambahan untuk AI (Opsional)
+            </label>
+            <span class="font-mono text-[11px] text-graphite uppercase">Maks. 500 karakter</span>
+          </div>
+          <input id="ai-extra-context"
+                 type="text"
+                 name="extra_context"
+                 maxlength="500"
+                 onkeydown="if (event.key === 'Enter') { event.preventDefault(); var btn = document.getElementById('btn-ai-suggest'); if (btn && !btn.disabled) btn.click(); }"
+                 placeholder="Contoh: Pakai Python & pytest, fokus pada struktur data tree..."
+                 class="w-full rounded-none border-2 border-carbon bg-vellum px-3 py-2 text-xs text-carbon placeholder:text-graphite focus:border-blueprint focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+          <p class="font-mono text-[11px] text-graphite">Tekan <strong class="text-carbon">Enter</strong> atau klik <strong class="text-carbon">Saran Sub-tugas (AI)</strong> untuk menyertakan catatan ini.</p>
+        </div>
+
+        <div id="ai-checkpoint-preview-box"></div>
+
+        {% include "tasks/partials/checkpoint_list.html" with checkpoints=checkpoints task=task include_oob_progress=False include_oob_reminders=False include_oob_priority=False %}
+
+        <!-- Collapsible Manual Checkpoint Drawer (open by default only when 0 checkpoints) -->
+        <details {% if not checkpoints %}open{% endif %} class="border border-carbon/30 bg-cotton">
+          <summary class="list-none cursor-pointer select-none px-4 py-3 flex items-center justify-between gap-2 font-mono text-xs font-bold uppercase text-carbon hover:bg-cadmium transition-colors">
+            <span>+ Tambah Langkah Manual</span>
+            <span class="atr-chevron text-graphite" aria-hidden="true">▾</span>
+          </summary>
+          <form hx-post="{% url 'tasks:add_checkpoint' task.pk %}"
+                hx-target="#checkpoint-list"
+                hx-swap="outerHTML"
+                hx-disabled-elt="find button[type='submit']"
+                hx-on::after-request="if(event.detail.successful) { this.reset(); var e = document.getElementById('checkpoint-form-error'); if (e) e.innerHTML = ''; }"
+                class="p-4 border-t border-carbon/25 space-y-3 bg-vellum">
+            {% csrf_token %}
+            <div id="checkpoint-form-error" class="font-mono text-xs font-bold text-vermilion"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+              <div class="sm:col-span-4">
+                <label for="add-cp-title" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Judul Langkah</label>
+                <input id="add-cp-title"
+                       type="text"
+                       name="title"
+                       required
+                       aria-label="Judul checkpoint"
+                       placeholder="Contoh: Riset materi / buat draf"
+                       class="w-full rounded-none border-2 border-carbon bg-cotton px-3 py-2 text-sm text-carbon placeholder:text-graphite focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+              </div>
+              <div class="sm:col-span-3">
+                <label for="add-cp-phase" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Tahap</label>
+                <select id="add-cp-phase"
+                        name="phase"
+                        aria-label="Tahap checkpoint"
+                        class="w-full rounded-none border-2 border-carbon px-2.5 py-2 text-sm bg-cotton text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+                  {% for val, label in checkpoint_phases %}
+                    <option value="{{ val }}" {% if val == 'CUSTOM' %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="sm:col-span-3">
+                <label for="add-cp-deadline" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Target Tenggat</label>
+                <input id="add-cp-deadline"
+                       type="datetime-local"
+                       name="target_deadline"
+                       max="{{ task.deadline|date:'Y-m-d\TH:i' }}"
+                       aria-label="Target tenggat checkpoint"
+                       class="w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-2 text-sm text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+              </div>
+              <div class="sm:col-span-2">
+                <label for="add-cp-minutes" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Estimasi (mnt)</label>
+                <input id="add-cp-minutes"
+                       type="number"
+                       name="estimated_minutes"
+                       value="30"
+                       min="1"
+                       max="600"
+                       aria-label="Estimasi menit"
+                       placeholder="30"
+                       class="w-full rounded-none border-2 border-carbon bg-cotton px-2.5 py-2 font-mono text-sm text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <p class="font-mono text-[11px] text-graphite">Kosongkan target tenggat untuk otomatis 1 jam sebelum deadline tugas.</p>
+              <button type="submit" class="uppercase min-h-[38px] px-4 py-2 border-2 border-carbon bg-carbon text-cadmium hover:bg-blueprint hover:text-white disabled:opacity-50 font-mono text-xs font-bold transition-colors">
+                + Tambah Checkpoint
+              </button>
+            </div>
+          </form>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <!-- RIGHT SIDEBAR COLUMN (Tier 2 shadowless panels) -->
+  <div class="space-y-5">
+    <!-- PRIORITY & EFFORT PANEL -->
+    <section class="bg-vellum border-2 border-carbon p-5 space-y-4">
+      {% include "tasks/partials/priority_card.html" with task=task oob=False %}
+
+      {% with focus_mins=total_focus_minutes|default:0 %}
+      {% if focus_mins > 0 %}
+        <div class="p-3.5 border border-carbon/25 space-y-2 {% if task.estimated_minutes > 0 and focus_mins > task.estimated_minutes %}bg-cadmium/30{% else %}bg-cotton{% endif %}">
+          <div class="flex items-center justify-between gap-2 font-mono text-xs">
+            <span class="font-bold uppercase text-carbon">Fokus vs Estimasi</span>
+            <span class="font-bold tabular-nums {% if task.estimated_minutes > 0 and focus_mins > task.estimated_minutes %}text-vermilion{% else %}text-blueprint{% endif %}">
+              {{ focus_mins|human_duration }} / {{ task.estimated_minutes|human_duration }}
+            </span>
+          </div>
+          <div class="w-full h-2.5 bg-vellum border border-carbon overflow-hidden">
+            {% if task.estimated_minutes > 0 %}
+              <div class="h-full transition-all duration-300 {% if focus_mins > task.estimated_minutes %}bg-vermilion{% else %}bg-blueprint{% endif %}"
+                   style="width: {% widthratio focus_mins task.estimated_minutes 100 %}%; max-width: 100%;"></div>
+            {% endif %}
+          </div>
+          {% if task.estimated_minutes > 0 and focus_mins > task.estimated_minutes %}
+            <p class="font-mono text-[11px] font-bold text-vermilion">Durasi fokus melebihi estimasi awal — pertimbangkan menaikkan estimasi untuk tugas serupa.</p>
+          {% endif %}
+        </div>
+      {% endif %}
+      {% endwith %}
+    </section>
+
+    <!-- RECOMMENDED STUDY SLOTS (Unified from Analytics) -->
+    <section aria-labelledby="study-slots-heading" class="bg-vellum border-2 border-carbon">
+      <div class="px-5 py-3 bg-carbon text-cotton flex items-center justify-between border-b-2 border-carbon">
+        <h2 id="study-slots-heading" class="font-display font-bold text-xs uppercase tracking-wider">Rekomendasi waktu pengerjaan</h2>
+        <span class="font-mono text-[11px] uppercase font-bold text-cadmium tabular-nums">
+          {{ plan.sessions|length }} sesi
+        </span>
+      </div>
+      {% if using_sample_schedule %}
+        <div class="px-4 py-2.5 bg-cadmium/25 border-b border-carbon/25 font-mono text-[11px] text-carbon leading-relaxed">
+          <strong class="uppercase">Jadwal contoh:</strong> Asumsi kuliah Sen–Jum 08–10 &amp; 13–15.
+          <a href="{% url 'brp:dashboard' %}?tab=sync" class="inline-flex items-center min-h-[28px] font-bold uppercase text-blueprint underline underline-offset-2 ml-1">Atur Jadwal →</a>
+        </div>
+      {% endif %}
+      <div class="p-4 space-y-2.5">
+        {% if plan.sessions %}
+          <ul class="divide-y divide-carbon/20">
+            {% for s in plan.sessions %}
+              <li class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
+                <div>
+                  <span class="font-mono text-[11px] uppercase font-bold {% if s.is_today %}text-vermilion{% else %}text-blueprint{% endif %} tabular-nums">
+                    {% if s.is_today %}HARI INI · {% endif %}{{ s.start|date:"D, d M" }}
+                  </span>
+                  <p class="font-mono text-xs font-bold text-carbon tabular-nums mt-0.5">
+                    {{ s.start|date:"H:i" }} – {{ s.end|date:"H:i" }}
+                  </p>
+                </div>
+                {% if s.is_today and task.status != 'ARCHIVED' %}
+                  <a href="{% url 'tasks:focus_mode' task.pk %}"
+                     class="inline-flex items-center min-h-[36px] px-3 py-1.5 bg-cotton border-2 border-carbon font-mono text-[11px] uppercase font-bold text-carbon hover:bg-cadmium transition-colors shrink-0">
+                    Mulai →
+                  </a>
+                {% else %}
+                  <span class="px-2.5 py-1 bg-cotton border border-carbon/30 font-mono text-[11px] uppercase font-bold text-graphite tabular-nums shrink-0">
+                    {{ s.duration_minutes }} mnt
+                  </span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+          {% if plan.unscheduled_hours %}
+            <p role="alert" class="p-2.5 bg-cadmium text-carbon border border-carbon font-mono text-[11px] font-bold leading-snug">
+              ⚠ {{ plan.unscheduled_hours }} jam belum punya slot sebelum deadline.
+            </p>
+          {% endif %}
+        {% else %}
+          <p class="font-mono text-xs text-graphite">Belum ada slot luang tersisa sebelum tenggat.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- RECENT FOCUS SESSIONS (compact slim strip when empty) -->
+    <section class="bg-vellum border-2 border-carbon">
+      <div class="px-5 py-2.5 bg-cotton flex items-center justify-between border-b border-carbon/25">
+        <h2 class="font-display font-bold text-xs uppercase tracking-wider text-carbon">Sesi Fokus Terbaru</h2>
+        {% if task.status != 'ARCHIVED' %}
+          <a href="{% url 'tasks:focus_mode' task.pk %}" class="inline-flex items-center min-h-[36px] font-mono text-xs uppercase font-bold text-blueprint hover:text-vermilion hover:underline">Mulai &rarr;</a>
+        {% endif %}
+      </div>
+      <div class="p-4">
+        {% if focus_sessions %}
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="font-mono text-[11px] uppercase text-graphite border-b border-carbon/30">
+                <tr>
+                  <th class="py-2 font-bold">Mode</th>
+                  <th class="py-2 font-bold">Durasi</th>
+                  <th class="py-2 font-bold">Status</th>
+                  <th class="py-2 font-bold text-right">Waktu</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-carbon/20">
+                {% for s in focus_sessions %}
+                  <tr>
+                    <td class="py-2 font-bold text-carbon">{{ s.mode|focus_mode_label }}</td>
+                    <td class="py-2 font-mono text-carbon tabular-nums">{{ s.actual_minutes }}/{{ s.planned_minutes }} mnt</td>
+                    <td class="py-2">
+                      <span class="px-1.5 py-0.5 border border-carbon font-mono text-[11px] uppercase font-bold {% if s.status == 'COMPLETED' %}bg-carbon text-cadmium{% else %}bg-cotton text-graphite{% endif %}">
+                        {{ s.get_status_display }}
+                      </span>
+                    </td>
+                    <td class="py-2 text-right font-mono text-[11px] text-graphite whitespace-nowrap">{{ s.started_at|date:"d M, H:i" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-xs text-graphite leading-relaxed">
+            Belum ada sesi fokus tercatat. Gunakan <strong class="text-carbon">Mode Fokus</strong> agar durasi pengerjaan terekam otomatis.
+          </p>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- UPCOMING REMINDERS (compact slim strip when empty) -->
+    <section class="bg-vellum border-2 border-carbon">
+      <div class="px-5 py-2.5 bg-cotton flex items-center justify-between border-b border-carbon/25">
+        <h2 class="font-display font-bold text-xs uppercase tracking-wider text-carbon">Pengingat Mendatang</h2>
+        <a href="{% url 'alerts:inbox' %}" class="inline-flex items-center min-h-[36px] font-mono text-xs uppercase font-bold text-blueprint hover:text-vermilion hover:underline">Kotak Masuk &rarr;</a>
+      </div>
+      <div class="p-4">
+        {% include "tasks/partials/upcoming_reminders.html" with task=task reminders=reminders oob=False %}
+      </div>
+    </section>
+  </div>
+</div>
+
+{% endwith %}
+{% endblock %}

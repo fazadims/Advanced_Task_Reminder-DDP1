@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Daftar — ATR{% endblock %}
+
+{% block content %}
+<div class="max-w-lg mx-auto mt-2 sm:mt-4">
+  <div class="bg-vellum border-4 border-carbon poster-shadow overflow-hidden">
+    <!-- CONSTRUCTIVIST EDITORIAL PRINT HEADER -->
+    <div class="px-6 sm:px-7 pt-5 pb-4 blueprint-grid">
+      <span class="inline-block px-2.5 py-0.5 bg-carbon text-cadmium font-mono text-[11px] uppercase font-bold tracking-widest mb-2.5">
+        ATR // REGISTRASI AKUN
+      </span>
+      <h1 class="font-display font-extrabold uppercase text-2xl sm:text-[1.75rem] text-carbon tracking-tight leading-none">
+        Buat Akun ATR
+      </h1>
+      <p class="text-sm text-graphite mt-1.5 leading-relaxed">
+        Mulai atur tenggat tugas dan sesi belajar terstruktur.
+      </p>
+      <p class="mt-2.5 font-mono text-[11px] uppercase font-bold text-blueprint tracking-wide">
+        Checkpoint Otomatis &middot; Pengingat Bertingkat &middot; Mode Fokus
+      </p>
+    </div>
+
+    <!-- Constructivist Registration Rule (replaces hazard caution tape) -->
+    <div aria-hidden="true" class="h-1 bg-carbon flex">
+      <span class="block w-16 h-full bg-vermilion"></span>
+    </div>
+
+    <div class="p-5 sm:p-6">
+      {% if form.non_field_errors %}
+        <div role="alert" class="mb-4 p-3 bg-vermilion text-white border-2 border-carbon hard-offset-sm text-sm font-semibold">
+          {% for error in form.non_field_errors %}
+            <p>{{ error }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <form method="post" class="space-y-3.5">
+        {% csrf_token %}
+        {% for field in form %}
+          <div {% if 'password' in field.name %}data-password-field{% endif %}>
+            <label for="{{ field.id_for_label }}" class="block font-mono text-xs uppercase font-bold tracking-wider text-carbon mb-1">
+              {% if field.name == 'username' %}Nama Pengguna
+              {% elif field.name == 'password1' %}Kata Sandi
+              {% elif field.name == 'password2' %}Konfirmasi Kata Sandi
+              {% else %}{{ field.label }}{% endif %}
+            </label>
+
+            {% if 'password' in field.name %}
+              <div class="relative">
+                <input type="password"
+                       name="{{ field.html_name }}"
+                       id="{{ field.id_for_label }}"
+                       placeholder="{% if field.name == 'password2' %}Ketik ulang kata sandi{% else %}Minimal 8 karakter (huruf & angka){% endif %}"
+                       autocomplete="new-password"
+                       {% if field.field.required %}required{% endif %}
+                       class="w-full rounded-none border-2 {% if field.errors %}border-vermilion bg-[#FDECE8]{% else %}border-carbon bg-cotton focus:border-blueprint focus:bg-vellum focus:ring-2 focus:ring-blueprint/20{% endif %} px-3.5 py-2.5 pr-24 text-sm text-carbon placeholder:text-graphite/70 focus:outline-none">
+                <button type="button"
+                        data-toggle-password="#{{ field.id_for_label }}"
+                        aria-pressed="false"
+                        class="uppercase absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] px-3 border border-carbon bg-vellum hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">
+                  Lihat
+                </button>
+              </div>
+            {% else %}
+              <input type="text"
+                     name="{{ field.html_name }}"
+                     id="{{ field.id_for_label }}"
+                     value="{{ field.value|default:'' }}"
+                     placeholder="{% if field.name == 'username' %}contoh: budi.santoso{% endif %}"
+                     {% if field.name == 'username' %}autocomplete="username" autofocus{% endif %}
+                     {% if field.field.required %}required{% endif %}
+                     class="w-full rounded-none border-2 {% if field.errors %}border-vermilion bg-[#FDECE8]{% else %}border-carbon bg-cotton focus:border-blueprint focus:bg-vellum focus:ring-2 focus:ring-blueprint/20{% endif %} px-3.5 py-2.5 text-sm text-carbon placeholder:text-graphite/70 focus:outline-none">
+            {% endif %}
+
+            {% for error in field.errors %}
+              <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+            {% endfor %}
+          </div>
+        {% endfor %}
+
+        <p class="bg-cotton border-l-4 border-l-blueprint border border-carbon/25 px-3.5 py-2.5 text-xs text-graphite leading-relaxed">
+          <strong class="font-mono text-[11px] uppercase text-carbon">Panduan sandi:</strong>
+          Min. 8 karakter kombinasi huruf &amp; angka, tidak umum, dan tidak mirip nama pengguna.
+        </p>
+
+        <button type="submit" class="uppercase w-full py-3.5 px-5 bg-vermilion hover:bg-carbon text-white font-display font-extrabold text-sm tracking-wider border-2 border-carbon hard-offset-sm transition-colors">
+          Daftar →
+        </button>
+      </form>
+
+      <p class="mt-4 pt-3.5 border-t border-carbon/25 text-center font-mono text-xs uppercase text-graphite">
+        Sudah punya akun?
+        <a href="{% url 'login' %}" class="inline-flex items-center min-h-[36px] text-blueprint hover:text-vermilion underline underline-offset-4 font-bold ml-1">Masuk</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

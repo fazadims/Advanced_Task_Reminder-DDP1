@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% load task_ux %}
+{% block title %}Riwayat Tugas Selesai — ATR{% endblock %}
+
+{% block content %}
+{% include "tasks/partials/task_hub_tabs.html" %}
+
+<!-- TOP ARCHITECTURAL ARCHIVE HERO -->
+<section class="bg-vellum border-4 border-carbon hard-offset grid grid-cols-1 {% if history_stats.total_completed > 0 or selected_course_id %}lg:grid-cols-12{% endif %} mb-6">
+  <div class="{% if history_stats.total_completed > 0 or selected_course_id %}lg:col-span-8 border-b-4 lg:border-b-0 lg:border-r-4 border-carbon{% endif %} p-5 sm:p-6 blueprint-grid flex flex-col justify-between gap-3">
+    <span class="font-mono text-[11px] sm:text-xs uppercase font-bold text-blueprint tracking-widest">
+      ARSIP SELESAI // EVALUASI DURASI &amp; KETUNTASAN
+    </span>
+    <div>
+      <h1 class="font-display font-extrabold uppercase text-3xl sm:text-4xl text-carbon tracking-tight leading-none">
+        RIWAYAT <span class="text-vermilion">//</span> TUGAS
+      </h1>
+      <p class="font-sans text-sm text-graphite mt-2 leading-relaxed">
+        Evaluasi tugas yang sudah selesai dan bandingkan estimasi dengan durasi fokus aktualmu.
+      </p>
+    </div>
+  </div>
+
+  {% if history_stats.total_completed > 0 or selected_course_id %}
+    <div class="lg:col-span-4 p-5 sm:p-6 bg-cotton flex flex-col justify-center gap-2">
+      <form method="get" class="space-y-2">
+        <label for="history-course-filter" class="block font-mono text-[11px] uppercase font-bold text-graphite">
+          Filter Mata Kuliah
+        </label>
+        <div class="flex items-center gap-2">
+          <select id="history-course-filter" name="course" aria-label="Filter berdasarkan mata kuliah" onchange="this.form.submit()"
+                  class="flex-1 rounded-none border-2 border-carbon px-3 py-2 text-sm bg-vellum text-carbon focus:border-blueprint focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+            <option value="">Semua Mata Kuliah</option>
+            {% for c in courses %}
+              <option value="{{ c.pk }}" {% if request.GET.course == c.pk|stringformat:"s" %}selected{% endif %}>
+                {{ c.code }} — {{ c.name }}
+              </option>
+            {% endfor %}
+          </select>
+          {% if request.GET.course %}
+            <a href="{% url 'tasks:task_history' %}" class="min-h-[38px] inline-flex items-center px-3 py-2 border-2 border-carbon bg-carbon text-cadmium hover:bg-blueprint hover:text-white font-mono text-xs uppercase font-bold transition-colors">
+              Reset
+            </a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  {% endif %}
+</section>
+
+{% if history_stats.total_completed > 0 %}
+  <!-- 3-CARD CONSTRUCTIVIST KPI STRIP (Tier 2 shadowless, Space Mono numbers) -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <div class="bg-vellum border-2 border-carbon p-5 border-t-4 border-t-carbon">
+      <p class="font-mono text-[11px] font-bold uppercase tracking-wider text-carbon">Total Tugas Selesai</p>
+      <p class="font-mono text-3xl sm:text-4xl font-bold text-carbon mt-2 tabular-nums leading-none">{{ history_stats.total_completed }}</p>
+      <p class="font-sans text-xs text-graphite mt-2">Tugas tuntas sesuai filter aktif</p>
+    </div>
+
+    <div class="bg-vellum border-2 border-carbon p-5 border-t-4 border-t-blueprint">
+      <p class="font-mono text-[11px] font-bold uppercase tracking-wider text-blueprint">Total Waktu Fokus</p>
+      <p class="font-mono text-3xl sm:text-4xl font-bold text-carbon mt-2 tabular-nums leading-none">{{ history_stats.total_focus_minutes|human_duration }}</p>
+      <p class="font-sans text-xs text-graphite mt-2">Akumulasi durasi fokus tercatat</p>
+    </div>
+
+    <div class="bg-vellum border-2 border-carbon p-5 border-t-4 border-t-cadmium">
+      <p class="font-mono text-[11px] font-bold uppercase tracking-wider text-carbon">Akurasi Estimasi</p>
+      <p class="font-sans text-xl sm:text-2xl font-bold text-carbon mt-2 leading-tight">{{ history_stats.avg_accuracy_label }}</p>
+      <p class="font-sans text-xs text-graphite mt-2">
+        {% if history_stats.tracked_count > 0 %}
+          Dari {{ history_stats.tracked_count }} tugas terlacak
+        {% else %}
+          Gunakan Mode Fokus agar durasi tercatat
+        {% endif %}
+      </p>
+    </div>
+  </div>
+{% endif %}
+
+{% if page_obj and page_obj.object_list %}
+  <!-- CONSTRUCTIVIST ARCHIVE TABLE (Tier 2 shadowless) -->
+  <div class="bg-vellum border-2 border-carbon overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-carbon text-cotton border-b-2 border-carbon font-mono text-xs uppercase tracking-wider">
+          <tr>
+            <th class="px-5 py-3.5 font-bold">Tugas</th>
+            <th class="px-5 py-3.5 font-bold">Mata Kuliah</th>
+            <th class="px-5 py-3.5 font-bold">Selesai Pada</th>
+            <th class="px-5 py-3.5 font-bold">Estimasi vs Aktual</th>
+            <th class="px-5 py-3.5 font-bold text-right">Selisih Waktu</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y-2 divide-carbon">
+          {% for task in page_obj %}
+            {% with actual=task.effective_actual_minutes diff=task.duration_diff_minutes %}
+            <tr class="hover:bg-cadmium/20 transition-colors">
+              <td class="px-5 py-4 font-bold text-carbon">
+                <a href="{% url 'tasks:task_detail' task.pk %}" class="inline-block py-1 hover:text-vermilion transition-colors">
+                  {{ task.title }}
+                </a>
+              </td>
+              <td class="px-5 py-4 whitespace-nowrap">
+                {% if task.course %}
+                  <span class="px-2.5 py-0.5 bg-carbon text-cotton font-mono text-xs uppercase font-bold">
+                    {{ task.course.code }}
+                  </span>
+                {% else %}
+                  <span class="font-mono text-graphite">—</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-4 font-mono text-xs text-graphite whitespace-nowrap">
+                {% if task.completed_at %}
+                  {{ task.completed_at|date:"d M Y, H:i" }}
+                {% else %}
+                  {{ task.updated_at|date:"d M Y, H:i" }}
+                {% endif %}
+              </td>
+              <td class="px-5 py-4 font-mono text-xs text-carbon whitespace-nowrap tabular-nums">
+                <span class="text-graphite">{{ task.estimated_minutes|human_duration }}</span>
+                <span class="mx-1.5 text-vermilion font-bold" aria-hidden="true">&rarr;</span>
+                {% if actual == 0 %}
+                  <span class="text-graphite">—</span>
+                {% else %}
+                  <strong class="text-blueprint font-bold">{{ actual|human_duration }}</strong>
+                {% endif %}
+              </td>
+              <td class="px-5 py-4 text-right whitespace-nowrap">
+                {% if actual == 0 %}
+                  <span class="inline-block px-2.5 py-0.5 border border-carbon bg-cotton text-graphite font-mono text-xs uppercase font-bold cursor-help"
+                        title="Gunakan Mode Fokus agar durasi tercatat otomatis">
+                    Belum dilacak
+                  </span>
+                {% elif diff == 0 %}
+                  <span class="inline-block px-2.5 py-0.5 border border-carbon bg-blueprint text-white font-mono text-xs uppercase font-bold">
+                    Tepat waktu
+                  </span>
+                {% elif diff < 0 %}
+                  <span class="inline-block px-2.5 py-0.5 border border-carbon bg-blueprint text-white font-mono text-xs uppercase font-bold">
+                    Lebih cepat {{ diff|abs_int|human_duration }}
+                  </span>
+                {% else %}
+                  <span class="inline-block px-2.5 py-0.5 border border-carbon bg-cadmium text-carbon font-mono text-xs uppercase font-bold">
+                    Lebih lama {{ diff|abs_int|human_duration }}
+                  </span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endwith %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <div class="px-5 py-3.5 bg-cotton border-t-2 border-carbon flex flex-wrap items-center justify-between gap-2 font-mono text-xs uppercase font-bold text-carbon">
+        <span>Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</span>
+        <div class="flex items-center gap-2">
+          {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.course %}&course={{ request.GET.course|urlencode }}{% endif %}"
+               class="min-h-[36px] inline-flex items-center px-3.5 py-1.5 border-2 border-carbon bg-vellum hover:bg-cadmium transition-colors">
+              &larr; Sebelumnya
+            </a>
+          {% endif %}
+          {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}{% if request.GET.course %}&course={{ request.GET.course|urlencode }}{% endif %}"
+               class="min-h-[36px] inline-flex items-center px-3.5 py-1.5 border-2 border-carbon bg-carbon text-cadmium hover:bg-blueprint hover:text-white transition-colors">
+              Berikutnya &rarr;
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% else %}
+  <!-- CLEAN FOCUSED EMPTY STATE (Tier 2 shadowless) -->
+  <div class="bg-vellum border-2 border-carbon p-8 sm:p-10 text-center blueprint-grid">
+    <svg class="w-11 h-11 mx-auto text-blueprint mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+    </svg>
+    {% if selected_course_id %}
+      <p class="font-display font-extrabold uppercase text-lg text-carbon">Belum ada tugas selesai untuk mata kuliah ini.</p>
+      <p class="text-sm text-graphite mt-1.5 max-w-md mx-auto">
+        Pilih mata kuliah lain atau tampilkan semua mata kuliah untuk melihat riwayat tugas yang sudah kamu selesaikan.
+      </p>
+      <a href="{% url 'tasks:task_history' %}" class="inline-flex items-center gap-1.5 mt-5 min-h-[40px] px-5 py-2.5 border-2 border-carbon bg-carbon text-cadmium hover:bg-blueprint hover:text-white font-mono text-xs uppercase font-bold hard-offset-sm transition-colors">
+        Tampilkan Semua Mata Kuliah
+      </a>
+    {% else %}
+      <p class="font-display font-extrabold uppercase text-lg text-carbon">Belum ada tugas yang selesai.</p>
+      <p class="text-sm text-graphite mt-1.5 max-w-md mx-auto">
+        Selesaikan checkpoint atau tandai tugas sebagai <strong class="text-carbon">Selesai</strong> untuk melihat riwayat ketuntasan dan evaluasi akurasi estimasi waktumu di sini.
+      </p>
+      <a href="{% url 'tasks:task_list' %}" class="inline-flex items-center gap-1.5 mt-5 min-h-[40px] px-5 py-2.5 border-2 border-carbon bg-vermilion hover:bg-carbon text-white font-mono text-xs uppercase font-bold hard-offset-sm transition-colors">
+        Lihat Daftar Tugas →
+      </a>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,1020 @@
+{% extends "base.html" %}
+{% load task_ux %}
+{% block title %}{% if is_edit %}Edit Tugas{% else %}Buat Tugas Baru{% endif %} — ATR{% endblock %}
+
+{% block content %}
+{% difficulty_levels as difficulty_options %}
+
+<div class="max-w-3xl mx-auto">
+  <div class="mb-5 flex items-center justify-between gap-3">
+    <a href="{% if is_edit and task %}{% url 'tasks:task_detail' task.pk %}{% else %}{% url 'tasks:task_list' %}{% endif %}"
+       class="inline-flex items-center gap-2 min-h-[38px] px-3.5 py-2 border-2 border-carbon bg-vellum hover:bg-cadmium font-mono text-xs uppercase font-bold text-carbon transition-colors">
+      <span aria-hidden="true">&larr;</span>
+      <span>{% if is_edit %}Kembali ke Detail Tugas{% else %}Kembali ke Daftar Tugas{% endif %}</span>
+    </a>
+    <span class="hidden sm:inline-block font-mono text-[11px] uppercase font-bold text-blueprint tracking-widest">
+      {% if is_edit %}SUNTING TUGAS{% else %}FORMULIR TUGAS{% endif %}
+    </span>
+  </div>
+
+  <div class="bg-vellum border-4 border-carbon hard-offset">
+    <!-- ARCHITECTURAL FORM HEADER -->
+    <div class="p-4 sm:p-6 border-b-4 border-carbon blueprint-grid">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+        <span class="font-mono text-[11px] uppercase font-bold text-blueprint tracking-widest">
+          {% if is_edit %}PERBARUI DATA TUGAS{% else %}TAMBAH TUGAS KULIAH{% endif %}
+        </span>
+        <span class="px-2 py-0.5 bg-carbon text-cadmium font-mono text-[11px] uppercase font-bold">
+          PRIORITAS &amp; BRP OTOMATIS
+        </span>
+      </div>
+      <h1 class="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-carbon leading-none">
+        {% if is_edit %}Edit Tugas{% else %}Buat Tugas Baru{% endif %}
+      </h1>
+      <p class="font-sans text-sm text-graphite mt-2 leading-relaxed">
+        Isi judul, mata kuliah, tenggat, dan durasi — prioritas, bobot BRP, dan checkpoint dihitung otomatis.
+      </p>
+    </div>
+
+    <div class="p-4 sm:p-6">
+      {% if form.non_field_errors %}
+        <div role="alert" class="mb-4 p-4 bg-vermilion text-white border-2 border-carbon hard-offset-sm font-mono text-xs font-bold">
+          {{ form.non_field_errors }}
+        </div>
+      {% endif %}
+
+      <form method="post" class="space-y-5" id="task-main-form">
+        {% csrf_token %}
+
+        <!-- BAGIAN INTI: 4 FIELD UTAMA (LANGSUNG TERLIHAT DI ATAS FOLD) -->
+        <section class="space-y-3.5">
+          <div class="flex items-center gap-3 pb-2 border-b-2 border-carbon">
+            <span class="w-7 h-7 bg-carbon text-cadmium font-mono text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">01</span>
+            <h2 class="font-display text-sm font-extrabold text-carbon uppercase tracking-wider">Informasi Inti</h2>
+          </div>
+
+          <div>
+            <label for="{{ form.title.id_for_label }}" class="block font-mono text-xs uppercase font-bold text-carbon mb-1.5">
+              {{ form.title.label }} <span class="text-vermilion">*</span>
+            </label>
+            {{ form.title }}
+            {% for error in form.title.errors %}
+              <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+            {% endfor %}
+          </div>
+
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <label for="{{ form.course.id_for_label }}" class="block font-mono text-xs uppercase font-bold text-carbon">
+                {{ form.course.label }}
+              </label>
+              <button type="button"
+                      id="quick-course-toggle-btn"
+                      aria-expanded="false"
+                      aria-controls="quick-course-panel"
+                      class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-blueprint hover:text-carbon transition-colors">
+                + Tambah Mata Kuliah
+              </button>
+            </div>
+            {{ form.course }}
+            {% for error in form.course.errors %}
+              <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+            {% endfor %}
+
+            <div id="quick-course-panel"
+                 data-quick-course-url="{% url 'tasks:quick_add_course' %}"
+                 data-dismiss-on-escape
+                 data-return-focus="#quick-course-toggle-btn"
+                 class="hidden mt-3 p-3.5 border-2 border-carbon bg-cotton space-y-2.5">
+              <p class="font-mono text-xs uppercase font-bold text-blueprint">Tambah Mata Kuliah Cepat</p>
+              <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                <div class="sm:col-span-2">
+                  <label for="quick-course-code" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-0.5">Kode Matkul</label>
+                  <input id="quick-course-code"
+                         type="text"
+                         maxlength="20"
+                         placeholder="CSGE601020"
+                         class="w-full rounded-none border-2 border-carbon bg-vellum px-2.5 py-2 font-mono text-xs text-carbon uppercase focus:border-blueprint focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+                </div>
+                <div class="sm:col-span-3">
+                  <label for="quick-course-name" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-0.5">Nama Mata Kuliah</label>
+                  <input id="quick-course-name"
+                         type="text"
+                         maxlength="150"
+                         placeholder="Dasar-Dasar Pemrograman 1"
+                         class="w-full rounded-none border-2 border-carbon bg-vellum px-2.5 py-2 text-xs text-carbon focus:border-blueprint focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+                </div>
+              </div>
+              <p id="quick-course-error" class="hidden font-mono text-xs text-vermilion font-bold"></p>
+              <div class="flex items-center justify-end gap-2 font-mono text-xs uppercase font-bold">
+                <button type="button"
+                        id="quick-course-cancel-btn"
+                        class="uppercase min-h-[36px] px-3 py-1.5 border-2 border-carbon bg-vellum text-carbon hover:bg-cadmium transition-colors">
+                  Batal
+                </button>
+                <button type="button"
+                        id="quick-course-save-btn"
+                        class="uppercase min-h-[36px] px-3.5 py-1.5 border-2 border-carbon bg-carbon text-cadmium hover:bg-blueprint hover:text-white disabled:opacity-50 transition-colors">
+                  Simpan Matkul
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label for="{{ form.deadline.id_for_label }}" class="block font-mono text-xs uppercase font-bold text-carbon">
+                  {{ form.deadline.label }} <span class="text-vermilion">*</span>
+                </label>
+                <span id="deadline-preview-hint" class="font-mono text-xs font-bold text-blueprint uppercase"></span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 mb-2">
+                <button type="button" data-deadline-preset="today" aria-pressed="false" title="Set ke Hari Ini pukul 23:59"
+                        class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">
+                  Hari Ini
+                </button>
+                <button type="button" data-deadline-preset="tomorrow" aria-pressed="false" title="Set ke Besok pukul 23:59"
+                        class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">
+                  Besok
+                </button>
+                <button type="button" data-deadline-preset="3days" aria-pressed="false"
+                        class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">
+                  +3 Hari
+                </button>
+                <button type="button" data-deadline-preset="7days" aria-pressed="false"
+                        class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">
+                  +1 Minggu
+                </button>
+              </div>
+              {{ form.deadline }}
+              {% if form.deadline.help_text %}
+                <p class="font-mono text-[11px] text-graphite mt-1.5">{{ form.deadline.help_text }}</p>
+              {% endif %}
+              {% for error in form.deadline.errors %}
+                <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label for="{{ form.estimated_minutes.id_for_label }}" class="block font-mono text-xs uppercase font-bold text-carbon">
+                  {{ form.estimated_minutes.label }}
+                </label>
+                <span id="duration-preview-hint" class="font-mono text-xs font-bold text-blueprint tabular-nums"></span>
+              </div>
+              <div class="flex flex-wrap gap-1.5 mb-2">
+                <button type="button" data-duration-chip="30" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">30 mnt</button>
+                <button type="button" data-duration-chip="60" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">1 jam</button>
+                <button type="button" data-duration-chip="120" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">2 jam</button>
+                <button type="button" data-duration-chip="240" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">4 jam</button>
+                <button type="button" data-duration-chip="360" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">6 jam</button>
+              </div>
+              {{ form.estimated_minutes }}
+              {% if form.estimated_minutes.help_text %}
+                <p class="font-mono text-[11px] text-graphite mt-1.5">{{ form.estimated_minutes.help_text }}</p>
+              {% endif %}
+              {% for error in form.estimated_minutes.errors %}
+                <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+              {% endfor %}
+            </div>
+          </div>
+        </section>
+
+        <!-- PROGRESSIVE DISCLOSURE: PENGATURAN LANJUTAN (Tier 2 shadowless) -->
+        <details id="advanced-task-options"
+                 {% if is_edit or form.category.errors or form.difficulty.errors or form.weight_percentage.errors or form.component.errors or form.description.errors or form.is_group_project.errors or form.status.errors %}open{% endif %}
+                 class="border-2 border-carbon bg-cotton">
+          <summary class="list-none cursor-pointer select-none px-4 py-3.5 bg-cotton hover:bg-cadmium flex flex-wrap items-center justify-between gap-2 transition-colors">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="w-6 h-6 bg-carbon text-cadmium font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0 tabular-nums">02</span>
+              <span class="font-display font-bold uppercase text-xs sm:text-sm text-carbon tracking-wider">
+                Pengaturan Lanjutan
+              </span>
+              <span id="advanced-options-summary" class="px-2 py-0.5 bg-vellum border border-carbon font-mono text-[11px] uppercase font-bold text-blueprint">
+                Kategori · Kesulitan · BRP · Catatan
+              </span>
+            </div>
+            <span class="font-mono text-[11px] uppercase font-bold text-graphite inline-flex items-center gap-1.5">
+              <span>OPSIONAL</span>
+              <span class="atr-chevron" aria-hidden="true">▾</span>
+            </span>
+          </summary>
+
+          <div class="p-4 sm:p-5 bg-vellum border-t-2 border-carbon space-y-5">
+            <!-- Kategori (& Status on edit) -->
+            <div class="grid grid-cols-1 {% if is_edit %}sm:grid-cols-2{% endif %} gap-4">
+              <div>
+                <label for="{{ form.category.id_for_label }}" class="block font-mono text-xs uppercase font-bold text-carbon mb-1.5">
+                  {{ form.category.label }}
+                </label>
+                {{ form.category }}
+                {% for error in form.category.errors %}
+                  <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+                {% endfor %}
+              </div>
+              {% if is_edit %}
+                <div>
+                  <label for="{{ form.status.id_for_label }}" class="block font-mono text-xs uppercase font-bold text-carbon mb-1.5">
+                    {{ form.status.label }}
+                  </label>
+                  {{ form.status }}
+                  {% for error in form.status.errors %}
+                    <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+
+            <!-- Tingkat Kesulitan -->
+            <div>
+              <label for="{{ form.difficulty.id_for_label }}" id="difficulty-field-label" class="block font-mono text-xs uppercase font-bold text-carbon mb-2">
+                {{ form.difficulty.label }}
+              </label>
+              <div class="sr-only" aria-hidden="true">
+                {{ form.difficulty }}
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" role="group" aria-label="Pilih tingkat kesulitan 1 sampai 5">
+                {% for opt in difficulty_options %}
+                  <button type="button"
+                          data-difficulty-btn="{{ opt.level }}"
+                          data-difficulty-label="{{ opt.label }}"
+                          data-difficulty-desc="{{ opt.description }}"
+                          data-difficulty-bar="{{ opt.bar_color }}"
+                          aria-pressed="false"
+                          class="difficulty-pill uppercase min-h-[44px] flex flex-col items-start gap-1.5 p-2.5 border-2 border-carbon bg-vellum hover:bg-cadmium/30 text-left transition-colors">
+                    <div class="flex items-center gap-1.5 w-full">
+                      <span class="w-5 h-5 border border-carbon font-mono text-[11px] font-bold flex items-center justify-center bg-cotton text-carbon tabular-nums" data-diff-badge>{{ opt.level }}</span>
+                      <span class="w-2.5 h-2.5 border border-carbon {{ opt.bar_color }} ml-auto"></span>
+                    </div>
+                    <span class="font-mono text-[11px] font-bold text-carbon leading-tight">{{ opt.short_label }}</span>
+                  </button>
+                {% endfor %}
+              </div>
+              <div id="difficulty-desc-box" aria-live="polite" class="mt-2.5 px-3.5 py-2.5 bg-cotton border border-carbon/30 font-sans text-xs text-graphite">
+                <strong id="difficulty-desc-label" class="font-mono text-carbon uppercase">Sedang</strong> — <span id="difficulty-desc-text">Butuh 1–2 sesi fokus dan pemahaman konsep yang rapi.</span>
+              </div>
+              {% for error in form.difficulty.errors %}
+                <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <!-- Bobot Nilai BRP -->
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label for="{{ form.weight_percentage.id_for_label }}" class="block font-mono text-xs uppercase font-bold text-carbon">
+                  {{ form.weight_percentage.label }}
+                </label>
+                <button type="button"
+                        id="auto-brp-reset-btn"
+                        class="hidden uppercase min-h-[36px] px-2.5 py-1 border border-carbon bg-cotton font-mono text-[11px] font-bold text-blueprint hover:bg-cadmium hover:text-carbon transition-colors">
+                  Gunakan Auto-BRP
+                </button>
+              </div>
+              {{ form.weight_percentage }}
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 mt-2">
+                <button type="button" data-weight-chip="0" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">0%</button>
+                <button type="button" data-weight-chip="5" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">5%</button>
+                <button type="button" data-weight-chip="10" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">10%</button>
+                <button type="button" data-weight-chip="15" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">15%</button>
+                <button type="button" data-weight-chip="20" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">20%</button>
+                <button type="button" data-weight-chip="30" aria-pressed="false" class="uppercase min-h-[36px] px-2.5 py-1.5 border-2 border-carbon bg-cotton hover:bg-cadmium font-mono text-[11px] font-bold text-carbon transition-colors">30%</button>
+              </div>
+              {% if form.weight_percentage.help_text %}
+                <p class="font-mono text-[11px] text-graphite mt-1.5">{{ form.weight_percentage.help_text }}</p>
+              {% endif %}
+              {% for error in form.weight_percentage.errors %}
+                <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <!-- Auto-BRP Component Selector (Tier 3 recessed) -->
+            <div id="auto-brp-box"
+                 data-match-url="{% url 'tasks:brp_match_api' %}"
+                 data-brp-dashboard-url="{% url 'brp:dashboard' %}"
+                 data-is-edit="{% if is_edit %}true{% else %}false{% endif %}"
+                 class="p-4 border border-carbon/30 border-l-4 border-l-blueprint bg-cotton space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="{{ form.component.id_for_label }}" class="block font-mono text-xs uppercase font-bold text-carbon">
+                  {{ form.component.label }}
+                </label>
+                <span id="auto-brp-badge"
+                      aria-live="polite"
+                      class="inline-flex items-center gap-1 px-2.5 py-0.5 font-mono text-[11px] uppercase font-bold bg-vellum text-graphite border border-carbon">
+                  Pilih mata kuliah untuk Auto-BRP
+                </span>
+              </div>
+              {{ form.component }}
+              <p id="auto-brp-hint" class="font-mono text-[11px] text-graphite">
+                {{ form.component.help_text }}
+              </p>
+              {% for error in form.component.errors %}
+                <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <!-- Catatan / Link Soal -->
+            <div>
+              <label for="{{ form.description.id_for_label }}" class="block font-mono text-xs uppercase font-bold text-carbon mb-1.5">
+                {{ form.description.label }}
+              </label>
+              {{ form.description }}
+              {% for error in form.description.errors %}
+                <p class="font-mono text-xs font-bold text-vermilion mt-1">{{ error }}</p>
+              {% endfor %}
+            </div>
+
+            <!-- Checkboxes (Tier 3 recessed) -->
+            <div class="space-y-3">
+              <label for="{{ form.is_group_project.id_for_label }}"
+                     class="flex items-start gap-3 p-3.5 border border-carbon/30 bg-cotton hover:bg-cadmium/20 cursor-pointer transition-colors">
+                <span class="mt-0.5">{{ form.is_group_project }}</span>
+                <span class="text-sm">
+                  <span class="block font-mono text-xs uppercase font-bold text-carbon">{{ form.is_group_project.label }}</span>
+                  <span class="block text-xs text-graphite mt-0.5">Menandai tugas dengan lencana Proyek Kelompok agar mudah dikoordinasikan.</span>
+                </span>
+              </label>
+
+              {% if not is_edit %}
+                <label for="{{ form.auto_generate_checkpoints.id_for_label }}"
+                       class="flex items-start gap-3 p-3.5 border border-carbon/30 border-l-4 border-l-blueprint bg-cotton hover:bg-cadmium/20 cursor-pointer transition-colors">
+                  <span class="mt-0.5">{{ form.auto_generate_checkpoints }}</span>
+                  <span class="text-sm">
+                    <span class="block font-mono text-xs uppercase font-bold text-carbon">{{ form.auto_generate_checkpoints.label }}</span>
+                    <span class="block text-xs text-graphite mt-0.5">
+                      Otomatis membuat 3–4 milestone bertahap sebelum deadline (riset, pengerjaan inti, review, dan finalisasi).
+                    </span>
+                  </span>
+                </label>
+              {% endif %}
+            </div>
+          </div>
+        </details>
+
+        <!-- PRIMARY SUBMIT BAR -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t-2 border-carbon">
+          <p class="font-mono text-[11px] text-graphite">
+            {% if not is_edit %}
+              Auto-checkpoint aktif secara bawaan · ubah di <strong class="text-carbon">Pengaturan Lanjutan</strong>.
+            {% else %}
+              Perubahan skor prioritas dihitung ulang saat disimpan.
+            {% endif %}
+          </p>
+          <div class="flex items-center gap-3 font-display uppercase font-bold text-xs sm:text-sm ml-auto">
+            <a href="{% if is_edit and task %}{% url 'tasks:task_detail' task.pk %}{% else %}{% url 'tasks:task_list' %}{% endif %}"
+               class="uppercase min-h-[42px] inline-flex items-center px-5 py-2.5 border-2 border-carbon bg-cotton text-carbon hover:bg-cadmium transition-colors">
+              Batal
+            </a>
+            <button type="submit"
+                    class="uppercase min-h-[42px] inline-flex items-center px-6 py-2.5 border-2 border-carbon bg-vermilion hover:bg-carbon text-white hard-offset-sm transition-colors">
+              {% if is_edit %}Simpan Perubahan{% else %}Buat Tugas{% endif %}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ course_components_map|json_script:"course-components-data" }}
+<script>
+  (function () {
+    'use strict';
+
+    var advSummaryEl = document.getElementById('advanced-options-summary');
+    var categorySelect = document.getElementById('id_category');
+    var diffInput = document.getElementById('id_difficulty');
+    var weightInput = document.getElementById('id_weight_percentage');
+
+    function updateAdvancedSummary() {
+      if (!advSummaryEl) return;
+      var parts = [];
+      if (categorySelect && categorySelect.options[categorySelect.selectedIndex]) {
+        parts.push(categorySelect.options[categorySelect.selectedIndex].textContent.trim());
+      }
+      var diffLevel = diffInput ? (parseInt(diffInput.value, 10) || 3) : 3;
+      parts.push('Kesulitan ' + diffLevel + '/5');
+      var wVal = weightInput ? parseFloat(weightInput.value) : 0;
+      if (!isNaN(wVal) && wVal > 0) {
+        parts.push('BRP ' + (Math.round(wVal * 100) / 100) + '%');
+      } else {
+        parts.push('Auto-BRP');
+      }
+      advSummaryEl.textContent = parts.join(' · ');
+    }
+
+    // 1. Difficulty 5-level interactive selector
+    var diffLabel = document.getElementById('difficulty-field-label') || document.querySelector('label[for="id_difficulty"]');
+    var diffButtons = Array.prototype.slice.call(document.querySelectorAll('[data-difficulty-btn]'));
+    var diffDescLabel = document.getElementById('difficulty-desc-label');
+    var diffDescText = document.getElementById('difficulty-desc-text');
+
+    if (diffInput) {
+      diffInput.setAttribute('tabindex', '-1');
+      diffInput.setAttribute('aria-hidden', 'true');
+    }
+
+    if (diffLabel) {
+      diffLabel.addEventListener('click', function (evt) {
+        evt.preventDefault();
+        var activePill = document.querySelector('.difficulty-pill[aria-pressed="true"]') || diffButtons[0];
+        if (activePill) activePill.focus();
+      });
+    }
+
+    function setDifficulty(level) {
+      var clamped = Math.max(1, Math.min(5, parseInt(level, 10) || 3));
+      if (diffInput) diffInput.value = String(clamped);
+      diffButtons.forEach(function (btn) {
+        var btnLevel = parseInt(btn.getAttribute('data-difficulty-btn'), 10);
+        var active = btnLevel === clamped;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList.toggle('bg-cadmium', active);
+        btn.classList.toggle('hard-offset-sm', active);
+        btn.classList.toggle('bg-vellum', !active);
+
+        var badge = btn.querySelector('[data-diff-badge]');
+        if (badge) {
+          badge.classList.toggle('bg-carbon', active);
+          badge.classList.toggle('text-cadmium', active);
+          badge.classList.toggle('bg-cotton', !active);
+          badge.classList.toggle('text-carbon', !active);
+        }
+
+        if (active) {
+          if (diffDescLabel) diffDescLabel.textContent = btn.getAttribute('data-difficulty-label') || '';
+          if (diffDescText) diffDescText.textContent = btn.getAttribute('data-difficulty-desc') || '';
+        }
+      });
+      updateAdvancedSummary();
+    }
+
+    diffButtons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setDifficulty(btn.getAttribute('data-difficulty-btn'));
+      });
+    });
+    if (diffInput) {
+      setDifficulty(diffInput.value || 3);
+    }
+
+    function setChipActiveState(chip, active) {
+      chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+      chip.classList.toggle('bg-carbon', active);
+      chip.classList.toggle('text-cadmium', active);
+      chip.classList.toggle('hover:bg-blueprint', active);
+      chip.classList.toggle('hover:text-white', active);
+      chip.classList.toggle('bg-cotton', !active);
+      chip.classList.toggle('text-carbon', !active);
+      chip.classList.toggle('hover:bg-cadmium', !active);
+    }
+
+    // 2. Duration chips + live human duration readout
+    var estInput = document.getElementById('id_estimated_minutes');
+    var durationHint = document.getElementById('duration-preview-hint');
+    var durationChips = Array.prototype.slice.call(document.querySelectorAll('[data-duration-chip]'));
+
+    function formatHumanDuration(minutes) {
+      var total = parseInt(minutes, 10);
+      if (isNaN(total) || total < 0) return '';
+      if (total === 0) return '= 0 mnt';
+      var h = Math.floor(total / 60);
+      var m = total % 60;
+      if (h > 0 && m > 0) return '= ' + h + ' jam ' + m + ' mnt';
+      if (h > 0) return '= ' + h + ' jam';
+      return '= ' + m + ' mnt';
+    }
+
+    function syncDurationUI() {
+      if (!estInput) return;
+      var val = parseInt(estInput.value, 10);
+      if (durationHint) durationHint.textContent = formatHumanDuration(val);
+      durationChips.forEach(function (chip) {
+        var chipVal = parseInt(chip.getAttribute('data-duration-chip'), 10);
+        setChipActiveState(chip, val === chipVal);
+      });
+    }
+
+    durationChips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        if (!estInput) return;
+        estInput.value = chip.getAttribute('data-duration-chip');
+        syncDurationUI();
+      });
+    });
+    if (estInput) {
+      estInput.addEventListener('input', syncDurationUI);
+      syncDurationUI();
+    }
+
+    // 3. BRP Weight chips
+    var weightChips = Array.prototype.slice.call(document.querySelectorAll('[data-weight-chip]'));
+
+    function syncWeightUI() {
+      if (!weightInput) return;
+      var val = parseFloat(weightInput.value);
+      weightChips.forEach(function (chip) {
+        var chipVal = parseFloat(chip.getAttribute('data-weight-chip'));
+        var active = !isNaN(val) && Math.abs(val - chipVal) < 0.001;
+        setChipActiveState(chip, active);
+      });
+      updateAdvancedSummary();
+    }
+
+    weightChips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        if (!weightInput) return;
+        weightInput.value = chip.getAttribute('data-weight-chip');
+        syncWeightUI();
+      });
+    });
+    if (weightInput) {
+      weightInput.addEventListener('input', syncWeightUI);
+      syncWeightUI();
+    }
+
+    // 4. Deadline quick presets + live relative preview
+    var deadlineInput = document.getElementById('id_deadline');
+    var deadlineHint = document.getElementById('deadline-preview-hint');
+    var deadlinePresets = Array.prototype.slice.call(document.querySelectorAll('[data-deadline-preset]'));
+    var activeDeadlinePreset = '';
+
+    function pad2(n) {
+      return n < 10 ? '0' + n : String(n);
+    }
+
+    function toLocalInputValue(date) {
+      return (
+        date.getFullYear() + '-' +
+        pad2(date.getMonth() + 1) + '-' +
+        pad2(date.getDate()) + 'T' +
+        pad2(date.getHours()) + ':' +
+        pad2(date.getMinutes())
+      );
+    }
+
+    function syncDeadlinePresetUI() {
+      deadlinePresets.forEach(function (btn) {
+        var isMatch = activeDeadlinePreset && btn.getAttribute('data-deadline-preset') === activeDeadlinePreset;
+        setChipActiveState(btn, Boolean(isMatch));
+      });
+    }
+
+    function updateDeadlinePreview() {
+      if (!deadlineInput || !deadlineHint) return;
+      var raw = deadlineInput.value;
+      if (!raw) {
+        deadlineHint.textContent = '';
+        return;
+      }
+      var target = new Date(raw);
+      if (isNaN(target.getTime())) {
+        deadlineHint.textContent = '';
+        return;
+      }
+      var diffSec = Math.round((target.getTime() - Date.now()) / 1000);
+      deadlineHint.classList.remove('text-vermilion', 'text-carbon', 'text-blueprint');
+      if (diffSec < 0) {
+        var absSec = Math.abs(diffSec);
+        var msg;
+        if (absSec < 3600) msg = 'Sudah lewat ' + Math.max(1, Math.floor(absSec / 60)) + ' mnt lalu';
+        else if (absSec < 86400) msg = 'Sudah lewat ' + Math.max(1, Math.floor(absSec / 3600)) + ' jam lalu';
+        else msg = 'Sudah lewat ' + Math.max(1, Math.floor(absSec / 86400)) + ' hari lalu';
+        deadlineHint.textContent = msg;
+        deadlineHint.classList.add('text-vermilion');
+      } else if (diffSec < 60) {
+        deadlineHint.textContent = '< 1 mnt dari sekarang';
+        deadlineHint.classList.add('text-vermilion');
+      } else if (diffSec < 3600) {
+        deadlineHint.textContent = Math.max(1, Math.floor(diffSec / 60)) + ' mnt dari sekarang';
+        deadlineHint.classList.add('text-vermilion');
+      } else if (diffSec < 86400) {
+        deadlineHint.textContent = Math.max(1, Math.round(diffSec / 3600)) + ' jam dari sekarang';
+        deadlineHint.classList.add('text-vermilion');
+      } else {
+        var days = Math.floor(diffSec / 86400);
+        var remHours = Math.round((diffSec % 86400) / 3600);
+        if (remHours >= 24) {
+          days += 1;
+          remHours = 0;
+        }
+        deadlineHint.textContent = remHours > 0 && days < 7
+          ? days + ' hari ' + remHours + ' jam lagi'
+          : days + ' hari lagi';
+        deadlineHint.classList.add(days <= 2 ? 'text-carbon' : 'text-blueprint');
+      }
+    }
+
+    deadlinePresets.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!deadlineInput) return;
+        var preset = btn.getAttribute('data-deadline-preset');
+        var now = new Date();
+        var d = new Date(now.getTime());
+        if (preset === 'today') {
+          d.setHours(23, 59, 0, 0);
+          if (d.getTime() <= now.getTime()) {
+            d.setDate(d.getDate() + 1);
+          }
+        } else if (preset === 'tomorrow') {
+          d.setDate(d.getDate() + 1);
+          d.setHours(23, 59, 0, 0);
+        } else if (preset === '3days') {
+          d.setDate(d.getDate() + 3);
+          d.setHours(23, 59, 0, 0);
+        } else if (preset === '7days') {
+          d.setDate(d.getDate() + 7);
+          d.setHours(23, 59, 0, 0);
+        }
+        activeDeadlinePreset = preset || '';
+        deadlineInput.value = toLocalInputValue(d);
+        syncDeadlinePresetUI();
+        updateDeadlinePreview();
+      });
+    });
+    if (deadlineInput) {
+      deadlineInput.addEventListener('input', function () {
+        activeDeadlinePreset = '';
+        syncDeadlinePresetUI();
+        updateDeadlinePreview();
+      });
+      deadlineInput.addEventListener('change', function () {
+        activeDeadlinePreset = '';
+        syncDeadlinePresetUI();
+        updateDeadlinePreview();
+      });
+      updateDeadlinePreview();
+    }
+
+    // 4b. Auto-check group project when category === 'PROJECT'
+    var groupProjectCheckbox = document.getElementById('id_is_group_project');
+    if (categorySelect) {
+      categorySelect.addEventListener('change', function () {
+        if (groupProjectCheckbox && categorySelect.value === 'PROJECT') {
+          groupProjectCheckbox.checked = true;
+        }
+        updateAdvancedSummary();
+      });
+    }
+
+    // 5. Inline Quick Add Course
+    var toggleBtn = document.getElementById('quick-course-toggle-btn');
+    var cancelBtn = document.getElementById('quick-course-cancel-btn');
+    var saveBtn = document.getElementById('quick-course-save-btn');
+    var panel = document.getElementById('quick-course-panel');
+    var codeInput = document.getElementById('quick-course-code');
+    var nameInput = document.getElementById('quick-course-name');
+    var errEl = document.getElementById('quick-course-error');
+    var courseSelect = document.getElementById('id_course');
+
+    function setPanelOpen(open) {
+      if (!panel) return;
+      panel.classList.toggle('hidden', !open);
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (errEl) {
+        errEl.classList.add('hidden');
+        errEl.textContent = '';
+      }
+      if (open && codeInput) codeInput.focus();
+    }
+
+    function showQuickError(msg) {
+      if (!errEl) return;
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+    }
+
+    function getCsrfToken() {
+      var formCsrf = document.querySelector('#task-main-form input[name="csrfmiddlewaretoken"]');
+      if (formCsrf && formCsrf.value) return formCsrf.value;
+      var match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+      return match && match[1] ? decodeURIComponent(match[1]) : '';
+    }
+
+    async function submitQuickCourse() {
+      if (!panel || !saveBtn || saveBtn.disabled) return;
+      var code = (codeInput ? codeInput.value : '').trim().toUpperCase();
+      var name = (nameInput ? nameInput.value : '').trim();
+      if (!code || !name) {
+        showQuickError('Kode dan nama mata kuliah wajib diisi.');
+        return;
+      }
+
+      saveBtn.disabled = true;
+      if (errEl) errEl.classList.add('hidden');
+
+      try {
+        var resp = await fetch(panel.getAttribute('data-quick-course-url'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: JSON.stringify({ code: code, name: name }),
+        });
+        var data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          showQuickError((data && data.error) || 'Gagal menambahkan mata kuliah.');
+          return;
+        }
+
+        if (courseSelect) {
+          var existing = null;
+          for (var i = 0; i < courseSelect.options.length; i++) {
+            if (courseSelect.options[i].value === String(data.id)) {
+              existing = courseSelect.options[i];
+              break;
+            }
+          }
+          if (!existing) {
+            var opt = document.createElement('option');
+            opt.value = String(data.id);
+            opt.textContent = data.label || (data.code + ' — ' + data.name);
+            courseSelect.appendChild(opt);
+          }
+          courseSelect.value = String(data.id);
+          courseSelect.dispatchEvent(new Event('change'));
+        }
+
+        if (codeInput) codeInput.value = '';
+        if (nameInput) nameInput.value = '';
+        setPanelOpen(false);
+        if (typeof window.atrToast === 'function') {
+          window.atrToast(
+            data.created
+              ? 'Mata kuliah ' + data.code + ' ditambahkan & dipilih!'
+              : 'Mata kuliah ' + data.code + ' sudah ada dan dipilih.',
+            'success'
+          );
+        }
+      } catch (_) {
+        showQuickError('Terjadi kesalahan jaringan. Coba lagi.');
+      } finally {
+        saveBtn.disabled = false;
+      }
+    }
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function () {
+        setPanelOpen(panel && panel.classList.contains('hidden'));
+      });
+    }
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        setPanelOpen(false);
+        if (toggleBtn) toggleBtn.focus();
+      });
+    }
+    if (saveBtn) {
+      saveBtn.addEventListener('click', submitQuickCourse);
+    }
+    [codeInput, nameInput].forEach(function (inp) {
+      if (!inp) return;
+      inp.addEventListener('keydown', function (evt) {
+        if (evt.key === 'Enter') {
+          evt.preventDefault();
+          submitQuickCourse();
+        }
+      });
+    });
+
+    // 6. Live Auto-BRP Matching (Course + Title + Category -> Component & Weight)
+    var autoBrpBox = document.getElementById('auto-brp-box');
+    var componentSelect = document.getElementById('id_component');
+    var titleInput = document.getElementById('id_title');
+    var autoBrpBadge = document.getElementById('auto-brp-badge');
+    var autoBrpHint = document.getElementById('auto-brp-hint');
+    var autoBrpResetBtn = document.getElementById('auto-brp-reset-btn');
+    var mapEl = document.getElementById('course-components-data');
+    var courseComponentsMap = {};
+    if (mapEl) {
+      try {
+        courseComponentsMap = JSON.parse(mapEl.textContent || '{}') || {};
+      } catch (_) {
+        courseComponentsMap = {};
+      }
+    }
+
+    if (autoBrpBox && courseSelect && componentSelect) {
+      var matchUrl = autoBrpBox.getAttribute('data-match-url') || '';
+      var brpDashboardUrl = autoBrpBox.getAttribute('data-brp-dashboard-url') || '/brp/';
+      var isEditMode = autoBrpBox.getAttribute('data-is-edit') === 'true';
+      var initialWeightVal = weightInput ? parseFloat(weightInput.value) : 0;
+      var manualComponentOverride = isEditMode && Boolean(componentSelect.value);
+      var manualWeightOverride = isEditMode && !isNaN(initialWeightVal) && initialWeightVal > 0;
+      var matchTimer = null;
+      var requestSeq = 0;
+
+      function formatPct(val) {
+        var num = Number(val);
+        if (!isFinite(num)) return '0%';
+        return (Math.round(num * 100) / 100).toString() + '%';
+      }
+
+      function setAutoBadge(text, tone) {
+        if (!autoBrpBadge) return;
+        autoBrpBadge.textContent = text;
+        autoBrpBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 font-mono text-[11px] uppercase font-bold border border-carbon ';
+        if (tone === 'matched') {
+          autoBrpBadge.className += 'bg-blueprint text-white';
+        } else if (tone === 'manual') {
+          autoBrpBadge.className += 'bg-carbon text-cadmium';
+        } else if (tone === 'empty') {
+          autoBrpBadge.className += 'bg-cadmium text-carbon';
+        } else {
+          autoBrpBadge.className += 'bg-vellum text-graphite';
+        }
+      }
+
+      function syncResetVisibility() {
+        if (!autoBrpResetBtn) return;
+        var hasCourse = Boolean(courseSelect.value);
+        var comps = courseComponentsMap[String(courseSelect.value)] || [];
+        var show = hasCourse && comps.length > 0 && (manualWeightOverride || manualComponentOverride);
+        autoBrpResetBtn.classList.toggle('hidden', !show);
+      }
+
+      function renderComponentOptions(courseId, keepSelectedId) {
+        var comps = courseId ? (courseComponentsMap[String(courseId)] || []) : [];
+        var targetId = keepSelectedId !== undefined ? String(keepSelectedId || '') : componentSelect.value;
+        componentSelect.innerHTML = '';
+
+        var emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = comps.length
+          ? '— Otomatis dari BRP / Tanpa Komponen —'
+          : '— Belum ada komponen BRP —';
+        componentSelect.appendChild(emptyOpt);
+
+        comps.forEach(function (c) {
+          var opt = document.createElement('option');
+          opt.value = String(c.id);
+          opt.textContent = c.name + ' (' + formatPct(c.weight_per_item) + ' / item • total ' + formatPct(c.weight_percentage) + ')';
+          opt.setAttribute('data-weight-per-item', String(c.weight_per_item));
+          if (String(c.id) === targetId) {
+            opt.selected = true;
+          }
+          componentSelect.appendChild(opt);
+        });
+        componentSelect.disabled = !courseId || comps.length === 0;
+        return comps;
+      }
+
+      function updateHintForCourse(courseId, comps) {
+        if (!autoBrpHint) return;
+        if (!courseId) {
+          autoBrpHint.textContent = 'Pilih mata kuliah agar komponen & bobot BRP dapat dicocokkan otomatis.';
+          setAutoBadge('Pilih mata kuliah untuk Auto-BRP', 'idle');
+        } else if (!comps.length) {
+          autoBrpHint.innerHTML = '';
+          autoBrpHint.appendChild(document.createTextNode('Mata kuliah ini belum memiliki komponen BRP. '));
+          var link = document.createElement('a');
+          link.href = brpDashboardUrl;
+          link.className = 'font-bold text-blueprint hover:text-vermilion hover:underline';
+          link.textContent = 'Atur BRP sekarang →';
+          autoBrpHint.appendChild(link);
+          setAutoBadge('BRP belum diatur', 'empty');
+        } else {
+          autoBrpHint.textContent = 'Dicocokkan otomatis dari BRP sesuai mata kuliah, judul, & kategori. Kamu tetap bisa menggantinya manual.';
+        }
+      }
+
+      async function runAutoBrpMatch(forceApply) {
+        var courseId = courseSelect.value;
+        var comps = courseComponentsMap[String(courseId)] || [];
+        if (!courseId || !comps.length || !matchUrl) {
+          syncResetVisibility();
+          return;
+        }
+        if (!forceApply && manualComponentOverride && manualWeightOverride) {
+          syncResetVisibility();
+          return;
+        }
+
+        var seq = ++requestSeq;
+        var params = new URLSearchParams({
+          course_id: courseId,
+          title: titleInput ? titleInput.value.trim() : '',
+          category: categorySelect ? categorySelect.value : '',
+        });
+
+        try {
+          var resp = await fetch(matchUrl + '?' + params.toString(), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          });
+          if (!resp.ok || seq !== requestSeq) return;
+          var data = await resp.json();
+          if (!data || !data.ok || seq !== requestSeq) return;
+
+          if (Array.isArray(data.components)) {
+            courseComponentsMap[String(courseId)] = data.components;
+          }
+
+          var match = data.match || {};
+          if (match.matched && match.component_id) {
+            if (forceApply || !manualComponentOverride) {
+              componentSelect.value = String(match.component_id);
+            }
+            if ((forceApply || !manualWeightOverride) && weightInput) {
+              weightInput.value = String(match.weight_per_item);
+              syncWeightUI();
+            }
+            setAutoBadge('AUTO-BRP: ' + match.component_name + ' (' + formatPct(match.weight_per_item) + ')', 'matched');
+          } else {
+            if (forceApply || !manualComponentOverride) {
+              componentSelect.value = '';
+            }
+            setAutoBadge('Belum cocok — pilih manual atau ketik judul', 'idle');
+          }
+          syncResetVisibility();
+        } catch (_) {
+          // Keep graceful fallback to backend Auto-BRP on submit
+        }
+      }
+
+      function scheduleAutoBrpMatch() {
+        clearTimeout(matchTimer);
+        matchTimer = setTimeout(function () {
+          runAutoBrpMatch(false);
+        }, 180);
+      }
+
+      courseSelect.addEventListener('change', function () {
+        var courseId = courseSelect.value;
+        manualComponentOverride = false;
+        manualWeightOverride = false;
+        var comps = renderComponentOptions(courseId, '');
+        updateHintForCourse(courseId, comps);
+        if (courseId && comps.length) {
+          runAutoBrpMatch(true);
+        } else {
+          syncResetVisibility();
+        }
+      });
+
+      componentSelect.addEventListener('change', function () {
+        manualComponentOverride = true;
+        var selectedOpt = componentSelect.options[componentSelect.selectedIndex];
+        var wAttr = selectedOpt ? selectedOpt.getAttribute('data-weight-per-item') : null;
+        if (wAttr !== null && weightInput) {
+          weightInput.value = wAttr;
+          syncWeightUI();
+          manualWeightOverride = false;
+          setAutoBadge('Dipilih manual: ' + selectedOpt.textContent.split(' (')[0] + ' (' + formatPct(wAttr) + ')', 'manual');
+        } else {
+          setAutoBadge('Tanpa komponen BRP', 'idle');
+        }
+        syncResetVisibility();
+      });
+
+      if (titleInput) {
+        titleInput.addEventListener('input', scheduleAutoBrpMatch);
+      }
+      if (categorySelect) {
+        categorySelect.addEventListener('change', scheduleAutoBrpMatch);
+      }
+      if (weightInput) {
+        weightInput.addEventListener('input', function () {
+          manualWeightOverride = true;
+          syncResetVisibility();
+        });
+      }
+      weightChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          manualWeightOverride = true;
+          syncResetVisibility();
+        });
+      });
+      if (autoBrpResetBtn) {
+        autoBrpResetBtn.addEventListener('click', function () {
+          manualComponentOverride = false;
+          manualWeightOverride = false;
+          runAutoBrpMatch(true);
+        });
+      }
+
+      // Initialize dropdown state on page load
+      var initCourseId = courseSelect.value;
+      var initCompId = componentSelect.value;
+      var initComps = renderComponentOptions(initCourseId, initCompId);
+      updateHintForCourse(initCourseId, initComps);
+      if (initCourseId && initComps.length) {
+        if (initCompId) {
+          var initOpt = componentSelect.options[componentSelect.selectedIndex];
+          if (initOpt) {
+            setAutoBadge('Komponen BRP: ' + initOpt.textContent.split(' (')[0], 'manual');
+          }
+        } else if (!isEditMode) {
+          runAutoBrpMatch(false);
+        }
+      }
+      syncResetVisibility();
+    }
+
+    updateAdvancedSummary();
+  })();
+</script>
+{% endblock %}

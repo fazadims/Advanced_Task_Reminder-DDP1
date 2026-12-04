@@ -1,0 +1,649 @@
+{% extends "base.html" %}
+{% load task_ux %}
+{% block title %}Daftar Tugas — ATR{% endblock %}
+
+{% block content %}
+{% difficulty_levels as difficulty_options %}
+{% include "tasks/partials/task_hub_tabs.html" %}
+
+<!-- TOP ARCHITECTURAL HERO STRIP -->
+<section aria-labelledby="tugas-heading" class="bg-vellum border-4 border-carbon hard-offset grid grid-cols-1 lg:grid-cols-12 mb-4 sm:mb-5">
+  <div class="lg:col-span-7 p-3.5 sm:p-6 border-b-4 lg:border-b-0 lg:border-r-4 border-carbon blueprint-grid flex flex-col justify-between gap-2.5 sm:gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="font-mono text-[11px] sm:text-xs uppercase font-bold text-blueprint tracking-widest">
+        DAFTAR TUGAS // PRIORITAS AKADEMIK
+      </span>
+      <span class="font-mono text-[11px] uppercase font-bold px-2 py-0.5 bg-carbon text-cadmium tabular-nums">
+        {{ stats.active }} AKTIF · {{ stats.done }} SELESAI
+      </span>
+    </div>
+
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <h1 id="tugas-heading" class="font-display font-extrabold uppercase text-2xl sm:text-5xl text-carbon tracking-tight leading-none">
+        DAFTAR <span class="text-vermilion">//</span> TUGAS
+      </h1>
+      <p class="hidden sm:block font-sans text-sm text-graphite max-w-xs leading-relaxed">
+        Pantau deadline, cicil checkpoint, dan kelola prioritas kuliahmu secara deterministik.
+      </p>
+    </div>
+  </div>
+
+  <!-- RIGHT: CLICKABLE 4-STAT KPI STRIP + MUTUALLY EXCLUSIVE CAPACITY BAR -->
+  <div class="lg:col-span-5 p-3.5 sm:p-6 bg-cotton flex flex-col justify-between gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <a href="{% if urgency == 'overdue' %}{% url 'tasks:task_list' %}{% else %}{% url 'tasks:task_list' %}?urgency=overdue{% endif %}"
+         {% if urgency == 'overdue' %}aria-current="page"{% endif %}
+         class="flex sm:block items-baseline justify-between gap-2 border-2 border-carbon px-2.5 py-2 sm:p-2.5 min-h-[44px] transition-colors {% if stats.overdue > 0 %}bg-vermilion text-white hover:bg-carbon{% else %}bg-vellum text-carbon hover:bg-cadmium{% endif %}{% if urgency == 'overdue' %} atr-overdue-active ring-2 ring-rose-500{% endif %}">
+        <p class="font-mono text-[11px] font-bold uppercase tracking-wider {% if stats.overdue > 0 %}text-white/90{% else %}text-graphite{% endif %}">Terlambat</p>
+        <p class="font-mono text-xl sm:text-3xl font-bold sm:mt-1 tabular-nums leading-none">{{ stats.overdue }}</p>
+      </a>
+
+      <a href="{% if urgency == 'soon' %}{% url 'tasks:task_list' %}{% else %}{% url 'tasks:task_list' %}?urgency=soon{% endif %}"
+         {% if urgency == 'soon' %}aria-current="page"{% endif %}
+         class="flex sm:block items-baseline justify-between gap-2 border-2 border-carbon px-2.5 py-2 sm:p-2.5 min-h-[44px] transition-colors {% if stats.due_soon > 0 %}bg-cadmium text-carbon hover:bg-carbon hover:text-cadmium{% else %}bg-vellum text-carbon hover:bg-cadmium{% endif %}{% if urgency == 'soon' %} ring-2 ring-carbon{% endif %}">
+        <p class="font-mono text-[11px] font-bold uppercase tracking-wider">Segera &le;48j</p>
+        <p class="font-mono text-xl sm:text-3xl font-bold sm:mt-1 tabular-nums leading-none">{{ stats.due_soon }}</p>
+      </a>
+
+      <a href="{% if urgency == 'active' %}{% url 'tasks:task_list' %}{% else %}{% url 'tasks:task_list' %}?urgency=active{% endif %}"
+         {% if urgency == 'active' %}aria-current="page"{% endif %}
+         class="flex sm:block items-baseline justify-between gap-2 border-2 border-carbon px-2.5 py-2 sm:p-2.5 min-h-[44px] transition-colors {% if urgency == 'active' %}bg-blueprint text-white ring-2 ring-blueprint{% else %}bg-vellum text-blueprint hover:bg-blueprint hover:text-white{% endif %}">
+        <p class="font-mono text-[11px] font-bold uppercase tracking-wider">Aktif</p>
+        <p class="font-mono text-xl sm:text-3xl font-bold sm:mt-1 tabular-nums leading-none">{{ stats.active }}</p>
+      </a>
+
+      <a href="{% if request.GET.status == 'DONE' %}{% url 'tasks:task_list' %}{% else %}{% url 'tasks:task_list' %}?status=DONE{% endif %}"
+         {% if request.GET.status == 'DONE' %}aria-current="page"{% endif %}
+         class="flex sm:block items-baseline justify-between gap-2 border-2 border-carbon px-2.5 py-2 sm:p-2.5 min-h-[44px] transition-colors {% if request.GET.status == 'DONE' %}bg-carbon text-cadmium ring-2 ring-carbon{% else %}bg-vellum text-carbon hover:bg-carbon hover:text-cadmium{% endif %}">
+        <p class="font-mono text-[11px] font-bold uppercase tracking-wider">Selesai</p>
+        <p class="font-mono text-xl sm:text-3xl font-bold sm:mt-1 tabular-nums leading-none">{{ stats.done }}</p>
+      </a>
+    </div>
+
+    <!-- Mutually-Exclusive Proportional Capacity Bar -->
+    <div class="flex flex-col gap-1.5 pt-2.5 border-t-2 border-carbon">
+      <div class="flex flex-wrap items-center justify-between gap-1.5 font-mono text-[11px] uppercase font-bold">
+        <span class="text-carbon">DISTRIBUSI BEBAN</span>
+        <span class="text-graphite tabular-nums">
+          <span class="text-vermilion">{{ capacity_buckets.overdue }} Terlambat</span> ·
+          <span class="text-carbon">{{ capacity_buckets.due_soon }} Segera</span> ·
+          <span class="text-blueprint">{{ capacity_buckets.scheduled }} Terjadwal</span> ·
+          <span class="text-graphite">{{ capacity_buckets.done }} Selesai</span>
+        </span>
+      </div>
+      {% if capacity_buckets.total > 0 %}
+        <div class="w-full h-3 sm:h-3.5 bg-vellum border-2 border-carbon flex overflow-hidden" aria-label="Distribusi status tugas">
+          {% if capacity_buckets.overdue > 0 %}
+            <div class="bg-vermilion h-full border-r border-carbon" style="flex-grow: {{ capacity_buckets.overdue }}" title="Terlambat: {{ capacity_buckets.overdue }}"></div>
+          {% endif %}
+          {% if capacity_buckets.due_soon > 0 %}
+            <div class="bg-cadmium h-full border-r border-carbon" style="flex-grow: {{ capacity_buckets.due_soon }}" title="Segera <= 48 jam: {{ capacity_buckets.due_soon }}"></div>
+          {% endif %}
+          {% if capacity_buckets.scheduled > 0 %}
+            <div class="bg-blueprint h-full border-r border-carbon" style="flex-grow: {{ capacity_buckets.scheduled }}" title="Terjadwal > 48 jam: {{ capacity_buckets.scheduled }}"></div>
+          {% endif %}
+          {% if capacity_buckets.done > 0 %}
+            <div class="bg-carbon h-full" style="flex-grow: {{ capacity_buckets.done }}" title="Selesai: {{ capacity_buckets.done }}"></div>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="w-full h-3 sm:h-3.5 bg-vellum border-2 border-carbon hatch-band opacity-40" aria-label="Belum ada beban tugas"></div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- FILTER / SEARCH / SORT CONTROL BAR (Tier 2 shadowless, collapsed behind toggle on mobile) -->
+<form method="get" class="bg-vellum border-2 border-carbon p-3 sm:p-5 mb-4 sm:mb-5">
+  {% if urgency %}
+    <input type="hidden" name="urgency" value="{{ urgency }}">
+  {% endif %}
+
+  <!-- Mobile Filter Bar Toggle -->
+  <div class="md:hidden flex items-center justify-between gap-2">
+    <button type="button"
+            id="mobile-filter-toggle"
+            aria-expanded="{% if has_active_filters %}true{% else %}false{% endif %}"
+            aria-controls="task-filter-fields"
+            class="uppercase flex-1 min-h-[40px] inline-flex items-center justify-between gap-2 px-3 py-2 bg-cotton border-2 border-carbon font-mono text-xs font-bold text-carbon hover:bg-cadmium transition-colors">
+      <span class="inline-flex items-center gap-2">
+        <span>Filter &amp; Urutkan</span>
+        {% if has_active_filters %}
+          <span class="px-1.5 py-0.5 bg-vermilion text-white text-[11px]">AKTIF</span>
+        {% endif %}
+      </span>
+      <span id="mobile-filter-chevron" class="font-mono text-xs" aria-hidden="true">{% if has_active_filters %}▲{% else %}▼{% endif %}</span>
+    </button>
+    {% if has_active_filters %}
+      <a href="{% url 'tasks:task_list' %}" class="min-h-[40px] inline-flex items-center px-3 py-2 border-2 border-carbon bg-carbon text-cadmium font-mono text-xs uppercase font-bold shrink-0">
+        Reset
+      </a>
+    {% endif %}
+  </div>
+
+  <div id="task-filter-fields" class="{% if not has_active_filters %}hidden md:block{% else %}mt-3 md:mt-0{% endif %} space-y-3">
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3 items-end">
+      <div class="md:col-span-2 xl:col-span-4">
+        <label for="filter-q" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Cari Tugas</label>
+        <div class="relative">
+          <svg class="w-4 h-4 text-graphite absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd"/>
+          </svg>
+          <input id="filter-q"
+                 type="search"
+                 name="q"
+                 value="{{ q }}"
+                 placeholder="Cari judul tugas, deskripsi, atau matkul..."
+                 class="w-full rounded-none border-2 border-carbon bg-cotton pl-9 pr-3 py-2 text-sm text-carbon placeholder:text-graphite focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+        </div>
+      </div>
+
+      <div class="xl:col-span-3">
+        <label for="filter-course" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Mata Kuliah</label>
+        <select id="filter-course" name="course" onchange="this.form.submit()" class="w-full rounded-none border-2 border-carbon px-3 py-2 text-sm bg-cotton text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+          <option value="">Semua Mata Kuliah</option>
+          {% for c in courses %}
+            <option value="{{ c.pk }}" {% if request.GET.course == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.code }} — {{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="xl:col-span-3">
+        <label for="filter-status" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Status</label>
+        <select id="filter-status" name="status" onchange="this.form.submit()" class="w-full rounded-none border-2 border-carbon px-3 py-2 text-sm bg-cotton text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+          <option value="">Semua (Non-Arsip)</option>
+          {% for val, label in status_choices %}
+            <option value="{{ val }}" {% if request.GET.status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="xl:col-span-2">
+        <label for="filter-category" class="block font-mono text-[11px] uppercase font-bold text-graphite mb-1">Kategori</label>
+        <select id="filter-category" name="category" onchange="this.form.submit()" class="w-full rounded-none border-2 border-carbon px-3 py-2 text-sm bg-cotton text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+          <option value="">Semua Kategori</option>
+          {% for val, label in category_choices %}
+            <option value="{{ val }}" {% if request.GET.category == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-carbon/25">
+      <div class="flex items-center gap-2">
+        <label for="filter-sort" class="font-mono text-xs uppercase font-bold text-graphite whitespace-nowrap">Urutkan:</label>
+        <select id="filter-sort" name="sort" onchange="this.form.submit()" class="rounded-none border-2 border-carbon pl-3 pr-9 py-2 font-mono text-xs font-bold bg-cotton text-carbon focus:border-blueprint focus:bg-vellum focus:outline-none focus:ring-2 focus:ring-blueprint/20">
+          <option value="priority" {% if sort == 'priority' %}selected{% endif %}>Prioritas Tertinggi</option>
+          <option value="deadline" {% if sort == 'deadline' %}selected{% endif %}>Deadline Terdekat</option>
+          <option value="progress" {% if sort == 'progress' %}selected{% endif %}>Progres Tertinggi</option>
+          <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Terbaru</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-2 font-mono text-xs uppercase font-bold">
+        <button type="submit" class="uppercase min-h-[36px] inline-flex items-center px-4 py-2 border-2 border-carbon bg-carbon text-cadmium hover:bg-blueprint hover:text-white transition-colors">
+          Terapkan
+        </button>
+        {% if has_active_filters %}
+          <a href="{% url 'tasks:task_list' %}" class="min-h-[36px] inline-flex items-center px-3.5 py-2 border-2 border-carbon bg-cotton text-carbon hover:bg-cadmium transition-colors">
+            Reset
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</form>
+
+{% if tasks %}
+  <!-- MAIN 2-COLUMN ARCHITECTURAL WORKSPACE (Tier 2 shadowless) -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- LEFT: ANTREAN TUGAS (7 cols) -->
+    <div class="lg:col-span-7 bg-vellum border-2 border-carbon flex flex-col">
+      <div class="px-5 py-3 bg-carbon text-cotton flex items-center justify-between border-b-2 border-carbon">
+        <h2 class="font-display font-bold uppercase tracking-wider text-sm">
+          ANTREAN TUGAS
+        </h2>
+        <span class="font-mono text-xs uppercase text-cadmium font-bold tabular-nums">
+          {{ tasks|length }} TUGAS
+        </span>
+      </div>
+
+      <div id="task-specimen-list" class="divide-y-2 divide-carbon">
+        {% for task in tasks %}
+          {% with dl=task.deadline|relative_deadline prio=task.priority_level|priority_meta diff=task.difficulty|difficulty_info cp_stat=task|checkpoint_progress %}
+          <article data-specimen-row
+                   data-task-id="{{ task.pk }}"
+                   data-seq="{% if forloop.counter < 10 %}0{% endif %}{{ forloop.counter }}"
+                   data-title="{{ task.title }}"
+                   data-course="{% if task.course %}{{ task.course.code }}{% else %}UMUM{% endif %}"
+                   data-course-full="{% if task.course %}{{ task.course.code }} — {{ task.course.name }}{% else %}Tanpa Mata Kuliah{% endif %}"
+                   data-category="{{ task.get_category_display }}"
+                   data-weight="{% if task.weight_percentage > 0 %}{{ task.weight_percentage|format_weight }} BRP{% else %}0% BRP{% endif %}"
+                   data-score="{{ task.priority_score|floatformat:1 }}"
+                   data-priority-level="{{ task.priority_level }}"
+                   data-priority-label="{{ prio.label }}"
+                   data-priority-reason="{{ task.priority_reason|default:'Skor prioritas dihitung otomatis dari kedekatan tenggat, bobot BRP, dan tingkat kesulitan.' }}"
+                   data-deadline-badge="{% if task.status == 'DONE' or task.status == 'ARCHIVED' %}{{ task.get_status_display }}{% else %}{{ dl.text }}{% endif %}"
+                   data-deadline-date="{{ task.deadline|date:'d M Y, H:i' }}"
+                   data-duration="{{ task.estimated_minutes|human_duration }}"
+                   data-difficulty-label="{{ diff.label }} ({{ task.difficulty }}/5)"
+                   data-cp-done="{{ cp_stat.done }}"
+                   data-cp-total="{{ cp_stat.total }}"
+                   data-cp-percent="{{ cp_stat.percent }}"
+                   data-status="{{ task.status }}"
+                   data-detail-url="{% url 'tasks:task_detail' task.pk %}"
+                   data-focus-url="{% if task.status != 'ARCHIVED' %}{% url 'tasks:focus_mode' task.pk %}{% endif %}"
+                   class="cursor-pointer p-4 sm:p-5 transition-colors flex flex-col gap-3.5 border-l-8 {% if forloop.first %}bg-cadmium/25 border-l-vermilion{% else %}bg-vellum hover:bg-cotton border-l-transparent{% endif %}">
+
+            <div class="flex items-start gap-3.5 min-w-0">
+              <!-- Sequence Code + Priority Score -->
+              <div class="flex flex-col items-center shrink-0 w-14 pt-0.5">
+                <span class="font-mono font-bold text-xl leading-none text-carbon tabular-nums">
+                  {% if forloop.counter < 10 %}0{% endif %}{{ forloop.counter }}
+                </span>
+                <span class="mt-1.5 px-1.5 py-0.5 border border-carbon font-mono text-[11px] font-bold tabular-nums {% if task.priority_level == 'CRITICAL' %}bg-vermilion text-white{% elif task.priority_level == 'HIGH' %}bg-cadmium text-carbon{% elif task.priority_level == 'MEDIUM' %}bg-blueprint text-white{% else %}bg-cotton text-carbon{% endif %}"
+                      title="Skor prioritas: {{ task.priority_score|floatformat:1 }} ({{ prio.label }})">
+                  {{ task.priority_score|floatformat:1 }}
+                </span>
+              </div>
+
+              <!-- Main Task Metadata -->
+              <div class="flex-1 min-w-0 space-y-2">
+                <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] uppercase font-bold">
+                  {% if task.course %}
+                    <span class="px-2 py-0.5 bg-carbon text-cotton">{{ task.course.code }}</span>
+                  {% endif %}
+                  <span class="px-2 py-0.5 border border-carbon bg-cotton text-carbon">{{ task.get_category_display }}</span>
+                  {% if task.weight_percentage > 0 %}
+                    <span class="px-2 py-0.5 border border-carbon bg-cadmium text-carbon">{{ task.weight_percentage|format_weight }} BRP</span>
+                  {% endif %}
+                  <span class="ml-auto px-2 py-0.5 border border-carbon {% if task.priority_level == 'CRITICAL' %}bg-vermilion text-white{% elif task.priority_level == 'HIGH' %}bg-cadmium text-carbon{% elif task.priority_level == 'MEDIUM' %}bg-blueprint text-white{% else %}bg-cotton text-graphite{% endif %}">
+                    {{ prio.label }}
+                  </span>
+                </div>
+
+                <a href="{% url 'tasks:task_detail' task.pk %}"
+                   class="block font-sans font-bold text-base sm:text-lg text-carbon hover:text-vermilion leading-snug break-words transition-colors">
+                  {{ task.title }}
+                </a>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                  <div class="flex flex-wrap items-center gap-2">
+                    {% if task.status == 'DONE' or task.status == 'ARCHIVED' %}
+                      <span class="px-2 py-0.5 border border-carbon font-bold uppercase {% if task.status == 'DONE' %}bg-carbon text-cadmium{% else %}bg-cotton text-graphite{% endif %}">
+                        {{ task.get_status_display }}
+                      </span>
+                    {% else %}
+                      <span class="px-2 py-0.5 border border-carbon font-bold uppercase {% if dl.is_overdue %}bg-vermilion text-white{% elif dl.tone == 'urgent' or dl.tone == 'soon' %}bg-cadmium text-carbon{% else %}bg-cotton text-carbon{% endif %}">
+                        {{ dl.text }}
+                      </span>
+                    {% endif %}
+                    <span class="text-graphite font-bold">{{ task.deadline|date:"d M Y, H:i" }}</span>
+                  </div>
+
+                  <div class="flex items-center gap-2 text-graphite">
+                    <span class="inline-flex items-center gap-1" title="Tingkat kesulitan: {{ diff.label }} ({{ task.difficulty }}/5)">
+                      <span class="inline-flex items-center gap-0.5" aria-hidden="true">
+                        {% for opt in difficulty_options %}
+                          <span class="w-2 h-2 border border-carbon {% if opt.level <= task.difficulty %}{{ diff.bar_color }}{% else %}bg-vellum{% endif %}"></span>
+                        {% endfor %}
+                      </span>
+                      <span class="font-bold text-carbon">{{ diff.label }}</span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span class="font-bold text-blueprint uppercase">{{ task.estimated_minutes|human_duration }}</span>
+                  </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="pt-1">
+                  <div class="flex items-center justify-between font-mono text-[11px] mb-1">
+                    <span class="uppercase text-graphite font-bold">
+                      Progres{% if cp_stat.total > 0 %} <span class="tabular-nums">· {{ cp_stat.done }}/{{ cp_stat.total }} langkah</span>{% endif %}
+                    </span>
+                    <span class="font-bold tabular-nums text-blueprint">{{ cp_stat.percent }}%</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-cotton border border-carbon overflow-hidden" role="progressbar" aria-label="Progres tugas" aria-valuenow="{{ cp_stat.percent }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="h-full transition-all duration-300 bg-blueprint" style="width: {{ cp_stat.percent }}%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Actions Row (keyboard-focusable preview toggle + >=36px hit targets) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-carbon/20 font-mono text-[11px] uppercase font-bold">
+              <button type="button"
+                      data-inspect-btn
+                      aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
+                      class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 border border-carbon transition-colors {% if forloop.first %}bg-carbon text-cadmium{% else %}bg-cotton text-graphite hover:bg-cadmium hover:text-carbon{% endif %}">
+                {% if forloop.first %}DIPILIH{% else %}PRATINJAU{% endif %}
+              </button>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <a href="{% url 'tasks:task_detail' task.pk %}"
+                   class="min-h-[36px] inline-flex items-center px-3 py-1.5 border-2 border-carbon bg-cotton text-carbon hover:bg-cadmium transition-colors">
+                  Detail
+                </a>
+                {% if task.status != 'ARCHIVED' %}
+                  <a href="{% url 'tasks:focus_mode' task.pk %}"
+                     class="min-h-[36px] inline-flex items-center px-3 py-1.5 border-2 border-carbon bg-vellum text-carbon hover:bg-vermilion hover:text-white transition-colors">
+                    Fokus
+                  </a>
+                {% endif %}
+                {% if task.status != 'ARCHIVED' %}
+                  <form method="post" action="{% url 'tasks:task_quick_done' task.pk %}" class="inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    {% if task.status == 'DONE' %}
+                      <button type="submit" class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 border-2 border-carbon bg-vellum text-carbon hover:bg-cadmium transition-colors" title="Buka kembali tugas ini">
+                        Buka Lagi
+                      </button>
+                    {% else %}
+                      <button type="submit" class="uppercase min-h-[36px] inline-flex items-center px-3 py-1.5 border-2 border-carbon bg-carbon text-cotton hover:bg-blueprint transition-colors" title="Tandai tugas selesai">
+                        Selesai
+                      </button>
+                    {% endif %}
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Hidden checkpoint payload for sticky summary preview -->
+            <ul class="hidden" data-specimen-cps aria-hidden="true">
+              {% for cp in task.checkpoints.all %}
+                <li data-cp-title="{{ cp.title }}"
+                    data-cp-done="{% if cp.is_done %}1{% else %}0{% endif %}"
+                    data-cp-duration="{{ cp.estimated_minutes|human_duration }}"
+                    data-cp-phase="{{ cp.get_phase_display }}"></li>
+              {% endfor %}
+            </ul>
+          </article>
+          {% endwith %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- RIGHT: STICKY RINGKASAN TUGAS (5 cols, Tier 2 shadowless) -->
+    {% for first_task in tasks %}
+      {% if forloop.first %}
+        {% with dl=first_task.deadline|relative_deadline prio=first_task.priority_level|priority_meta diff=first_task.difficulty|difficulty_info cp_stat=first_task|checkpoint_progress %}
+        <aside aria-label="Ringkasan Tugas" class="lg:col-span-5 bg-vellum border-2 border-carbon flex flex-col lg:sticky lg:top-20">
+          <div class="px-5 py-3 bg-blueprint text-white flex items-center justify-between border-b-2 border-carbon">
+            <span class="font-display font-bold uppercase tracking-wider text-sm">RINGKASAN TUGAS</span>
+            <span id="dossier-score-badge" class="font-mono text-xs uppercase bg-cadmium text-carbon border border-carbon px-2.5 py-0.5 font-bold tabular-nums">
+              SKOR {{ first_task.priority_score|floatformat:1 }} / 100
+            </span>
+          </div>
+
+          <div class="p-5 sm:p-6 flex flex-col gap-5">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs uppercase font-bold mb-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span id="dossier-course" class="px-2.5 py-0.5 bg-carbon text-cotton">
+                    {% if first_task.course %}{{ first_task.course.code }}{% else %}UMUM{% endif %}
+                  </span>
+                  <span id="dossier-brp" class="px-2.5 py-0.5 bg-cadmium text-carbon border border-carbon">
+                    {% if first_task.weight_percentage > 0 %}{{ first_task.weight_percentage|format_weight }} BRP{% else %}0% BRP{% endif %}
+                  </span>
+                  <span id="dossier-priority-label" class="px-2 py-0.5 border border-carbon bg-cotton text-carbon">
+                    {{ prio.label }}
+                  </span>
+                </div>
+                <span id="dossier-due" class="text-vermilion font-bold">
+                  {% if first_task.status == 'DONE' or first_task.status == 'ARCHIVED' %}{{ first_task.get_status_display }}{% else %}{{ dl.text }}{% endif %}
+                </span>
+              </div>
+
+              <h2 id="dossier-title" class="font-sans font-bold text-xl text-carbon leading-tight mt-2 break-words">
+                {{ first_task.title }}
+              </h2>
+              <p id="dossier-subtitle" class="font-mono text-[11px] uppercase text-graphite mt-1">
+                {{ first_task.get_category_display }} · Tenggat {{ first_task.deadline|date:"d M Y, H:i" }}
+              </p>
+
+              <!-- Priority Reason Box (Tier 3 hairline) -->
+              <div class="mt-3.5 bg-cotton border border-carbon/30 p-3.5 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase font-bold text-blueprint">
+                  <span>ALASAN PRIORITAS</span>
+                  <span id="dossier-effort">{{ first_task.estimated_minutes|human_duration }} · {{ diff.label }} ({{ first_task.difficulty }}/5)</span>
+                </div>
+                <p id="dossier-reason" class="font-sans text-xs sm:text-sm text-graphite leading-relaxed">
+                  {{ first_task.priority_reason|default:"Skor prioritas dihitung otomatis dari kedekatan tenggat, bobot BRP, dan tingkat kesulitan." }}
+                </p>
+              </div>
+            </div>
+
+            <!-- Checkpoints Preview (Read-only typographic step markers — no fake checkboxes) -->
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between font-mono text-xs uppercase font-bold">
+                <span class="text-carbon">LANGKAH CHECKPOINT</span>
+                <span id="dossier-cp-summary" class="text-blueprint tabular-nums">{{ cp_stat.done }} / {{ cp_stat.total }} SELESAI</span>
+              </div>
+              <div id="dossier-checkpoints" class="divide-y divide-carbon/20 border border-carbon/30 bg-cotton max-h-64 overflow-y-auto">
+                {% for cp in first_task.checkpoints.all %}
+                  <div class="p-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-5 h-5 rounded-full inline-flex items-center justify-center shrink-0 font-mono text-[11px] font-bold tabular-nums {% if cp.is_done %}bg-blueprint text-white{% else %}border border-carbon/45 bg-vellum text-graphite{% endif %}" aria-hidden="true">
+                        {% if cp.is_done %}&#10003;{% else %}{{ forloop.counter }}{% endif %}
+                      </span>
+                      <span class="text-xs font-semibold break-words {% if cp.is_done %}line-through text-graphite{% else %}text-carbon{% endif %}">
+                        {{ cp.title }}
+                      </span>
+                    </div>
+                    <span class="font-mono text-[11px] uppercase font-bold text-graphite shrink-0 tabular-nums">{{ cp.estimated_minutes|human_duration }}</span>
+                  </div>
+                {% empty %}
+                  <div class="p-4 text-center font-sans text-xs text-graphite">
+                    Belum ada checkpoint. Buka detail tugas untuk menambah langkah.
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <!-- Action Links -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-carbon/25">
+              <a id="dossier-detail-link"
+                 href="{% url 'tasks:task_detail' first_task.pk %}"
+                 class="flex-1 text-center px-4 py-3 bg-carbon text-cadmium hover:bg-blueprint hover:text-white border-2 border-carbon font-display font-bold uppercase text-xs transition-colors">
+                Buka Detail &rarr;
+              </a>
+              <a id="dossier-focus-link"
+                 href="{% if first_task.status != 'ARCHIVED' %}{% url 'tasks:focus_mode' first_task.pk %}{% else %}#{% endif %}"
+                 class="{% if first_task.status == 'ARCHIVED' %}hidden {% endif %}flex-1 text-center px-4 py-3 bg-vermilion text-white hover:bg-carbon border-2 border-carbon font-display font-bold uppercase text-xs transition-colors">
+                Mulai Fokus &rarr;
+              </a>
+            </div>
+          </div>
+        </aside>
+        {% endwith %}
+      {% endif %}
+    {% endfor %}
+  </section>
+{% else %}
+  <!-- EMPTY STATE (Tier 2 shadowless) -->
+  <div class="bg-vellum border-2 border-carbon p-8 sm:p-10 text-center blueprint-grid">
+    {% if has_active_filters %}
+      <svg class="w-11 h-11 mx-auto text-graphite mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+      </svg>
+      {% if q %}
+        <p class="font-display font-extrabold uppercase text-lg text-carbon">Tidak ada tugas yang cocok dengan &ldquo;{{ q }}&rdquo;.</p>
+      {% else %}
+        <p class="font-display font-extrabold uppercase text-lg text-carbon">Tidak ada tugas yang cocok dengan filter ini.</p>
+      {% endif %}
+      <p class="text-sm text-graphite mt-1.5 max-w-md mx-auto">Coba ubah kata kunci pencarian atau reset filter untuk melihat semua tugas aktifmu.</p>
+      <a href="{% url 'tasks:task_list' %}" class="inline-flex items-center mt-5 min-h-[40px] px-5 py-2.5 border-2 border-carbon bg-carbon text-cadmium hover:bg-blueprint hover:text-white font-mono text-xs uppercase font-bold hard-offset-sm transition-colors">
+        Reset Filter
+      </a>
+    {% else %}
+      <svg class="w-11 h-11 mx-auto text-blueprint mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"/>
+      </svg>
+      <p class="font-display font-extrabold uppercase text-lg text-carbon">Belum ada tugas nih!</p>
+      <p class="text-sm text-graphite mt-1.5 max-w-md mx-auto">Catat tugas kuliahmu sekarang, pecah jadi checkpoint, dan mulai sesi fokus supaya tidak kebut semalam.</p>
+      <a href="{% url 'tasks:task_create' %}" class="inline-flex items-center mt-5 min-h-[40px] px-5 py-2.5 border-2 border-carbon bg-vermilion hover:bg-carbon text-white font-mono text-xs uppercase font-bold hard-offset-sm transition-colors">
+        + Buat Tugas Pertama
+      </a>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    'use strict';
+
+    // Mobile filter drawer toggle (keeps Task #1 above the 844px mobile fold)
+    var mobileFilterBtn = document.getElementById('mobile-filter-toggle');
+    var mobileFilterFields = document.getElementById('task-filter-fields');
+    var mobileFilterChevron = document.getElementById('mobile-filter-chevron');
+    if (mobileFilterBtn && mobileFilterFields) {
+      mobileFilterBtn.addEventListener('click', function () {
+        var nowHidden = mobileFilterFields.classList.toggle('hidden');
+        mobileFilterFields.classList.toggle('mt-3', !nowHidden);
+        mobileFilterBtn.setAttribute('aria-expanded', nowHidden ? 'false' : 'true');
+        if (mobileFilterChevron) {
+          mobileFilterChevron.textContent = nowHidden ? '▼' : '▲';
+        }
+      });
+    }
+
+    var rows = Array.prototype.slice.call(document.querySelectorAll('[data-specimen-row]'));
+    if (!rows.length) return;
+
+    var scoreBadge = document.getElementById('dossier-score-badge');
+    var courseEl = document.getElementById('dossier-course');
+    var brpEl = document.getElementById('dossier-brp');
+    var prioLabelEl = document.getElementById('dossier-priority-label');
+    var dueEl = document.getElementById('dossier-due');
+    var titleEl = document.getElementById('dossier-title');
+    var subtitleEl = document.getElementById('dossier-subtitle');
+    var effortEl = document.getElementById('dossier-effort');
+    var reasonEl = document.getElementById('dossier-reason');
+    var cpSummaryEl = document.getElementById('dossier-cp-summary');
+    var cpListEl = document.getElementById('dossier-checkpoints');
+    var detailLink = document.getElementById('dossier-detail-link');
+    var focusLink = document.getElementById('dossier-focus-link');
+
+    function renderDossier(row) {
+      if (!row) return;
+
+      rows.forEach(function (r) {
+        var active = r === row;
+        r.classList.toggle('bg-cadmium/25', active);
+        r.classList.toggle('border-l-vermilion', active);
+        r.classList.toggle('bg-vellum', !active);
+        r.classList.toggle('hover:bg-cotton', !active);
+        r.classList.toggle('border-l-transparent', !active);
+
+        var btn = r.querySelector('[data-inspect-btn]');
+        if (btn) {
+          btn.textContent = active ? 'DIPILIH' : 'PRATINJAU';
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.classList.toggle('bg-carbon', active);
+          btn.classList.toggle('text-cadmium', active);
+          btn.classList.toggle('bg-cotton', !active);
+          btn.classList.toggle('text-graphite', !active);
+          btn.classList.toggle('hover:bg-cadmium', !active);
+          btn.classList.toggle('hover:text-carbon', !active);
+        }
+      });
+
+      if (scoreBadge) scoreBadge.textContent = 'SKOR ' + (row.getAttribute('data-score') || '0.0') + ' / 100';
+      if (courseEl) courseEl.textContent = row.getAttribute('data-course') || 'UMUM';
+      if (brpEl) brpEl.textContent = row.getAttribute('data-weight') || '0% BRP';
+      if (prioLabelEl) prioLabelEl.textContent = row.getAttribute('data-priority-label') || '';
+      if (dueEl) dueEl.textContent = row.getAttribute('data-deadline-badge') || '';
+      if (titleEl) titleEl.textContent = row.getAttribute('data-title') || '';
+      if (subtitleEl) {
+        subtitleEl.textContent =
+          (row.getAttribute('data-category') || '') +
+          ' · Tenggat ' +
+          (row.getAttribute('data-deadline-date') || '');
+      }
+      if (effortEl) {
+        effortEl.textContent =
+          (row.getAttribute('data-duration') || '') +
+          ' · ' +
+          (row.getAttribute('data-difficulty-label') || '');
+      }
+      if (reasonEl) reasonEl.textContent = row.getAttribute('data-priority-reason') || '';
+
+      var cpDone = row.getAttribute('data-cp-done') || '0';
+      var cpTotal = row.getAttribute('data-cp-total') || '0';
+      if (cpSummaryEl) cpSummaryEl.textContent = cpDone + ' / ' + cpTotal + ' SELESAI';
+
+      if (cpListEl) {
+        cpListEl.innerHTML = '';
+        var cpItems = Array.prototype.slice.call(row.querySelectorAll('[data-specimen-cps] > li'));
+        if (!cpItems.length) {
+          var emptyDiv = document.createElement('div');
+          emptyDiv.className = 'p-4 text-center font-sans text-xs text-graphite';
+          emptyDiv.textContent = 'Belum ada checkpoint. Buka detail tugas untuk menambah langkah.';
+          cpListEl.appendChild(emptyDiv);
+        } else {
+          cpItems.forEach(function (li, idx) {
+            var isDone = li.getAttribute('data-cp-done') === '1';
+            var itemRow = document.createElement('div');
+            itemRow.className = 'p-3 flex items-center justify-between gap-3';
+
+            var left = document.createElement('div');
+            left.className = 'flex items-center gap-2.5 min-w-0';
+
+            var marker = document.createElement('span');
+            marker.setAttribute('aria-hidden', 'true');
+            marker.className =
+              'w-5 h-5 rounded-full inline-flex items-center justify-center shrink-0 font-mono text-[11px] font-bold tabular-nums ' +
+              (isDone ? 'bg-blueprint text-white' : 'border border-carbon/45 bg-vellum text-graphite');
+            marker.textContent = isDone ? '\u2713' : String(idx + 1);
+
+            var txt = document.createElement('span');
+            txt.className =
+              'text-xs font-semibold break-words ' +
+              (isDone ? 'line-through text-graphite' : 'text-carbon');
+            txt.textContent = li.getAttribute('data-cp-title') || '';
+
+            left.appendChild(marker);
+            left.appendChild(txt);
+
+            var dur = document.createElement('span');
+            dur.className = 'font-mono text-[11px] uppercase font-bold text-graphite shrink-0 tabular-nums';
+            dur.textContent = li.getAttribute('data-cp-duration') || '';
+
+            itemRow.appendChild(left);
+            itemRow.appendChild(dur);
+            cpListEl.appendChild(itemRow);
+          });
+        }
+      }
+
+      var detailUrl = row.getAttribute('data-detail-url') || '#';
+      if (detailLink) detailLink.setAttribute('href', detailUrl);
+
+      var focusUrl = row.getAttribute('data-focus-url') || '';
+      var isArchived = row.getAttribute('data-status') === 'ARCHIVED';
+      if (focusLink) {
+        if (isArchived || !focusUrl) {
+          focusLink.classList.add('hidden');
+          focusLink.setAttribute('href', '#');
+        } else {
+          focusLink.classList.remove('hidden');
+          focusLink.setAttribute('href', focusUrl);
+        }
+      }
+    }
+
+    rows.forEach(function (row) {
+      var inspectBtn = row.querySelector('[data-inspect-btn]');
+      if (inspectBtn) {
+        inspectBtn.addEventListener('click', function () {
+          renderDossier(row);
+        });
+      }
+      row.addEventListener('click', function (evt) {
+        if (evt.target.closest('a, button, form, input, select')) return;
+        renderDossier(row);
+      });
+    });
+  })();
+</script>
+{% endblock %}
